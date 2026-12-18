@@ -1,5 +1,5 @@
 // Film tabs past the overview, loaded when one opens.
-import { For, Loading, Match, Show, Switch, useContext } from "solid-js";
+import { createMemo, For, Loading, Match, Show, Switch, useContext } from "solid-js";
 import { AppContext } from "../app/context";
 import { CountryPicker } from "../browse/CountryPicker";
 import { TitleGrid } from "../browse/TitleCard";
@@ -9,12 +9,12 @@ import { joinInfo } from "../lib/text";
 import { openSubtitles, type Service } from "../sources/services";
 import type { Episode } from "../sources/types";
 import { Art } from "../ui/Art";
-import { Section } from "../ui/Status";
+import { Section, TabPending } from "../ui/Status";
 import { People } from "./Credits";
 import { loadEpisodes, loadServices } from "./details";
-import type { FilmTabProps } from "./FilmTabs";
+import type { FilmExtraProps, FilmTabProps } from "./FilmTabs";
 
-export default function FilmExtraTab(props: FilmTabProps) {
+export default function FilmExtraTab(props: FilmExtraProps) {
   return (
     <Switch>
       <Match when={props.tab === "cast"}>
@@ -23,7 +23,7 @@ export default function FilmExtraTab(props: FilmTabProps) {
       <Match when={props.tab === "episodes"}>
         <Episodes {...props} />
       </Match>
-      <Match when={props.tab === "more"}>
+      <Match when={props.tab === "collections"}>
         <More {...props} />
       </Match>
       <Match when={props.tab === "services"}>
@@ -106,7 +106,7 @@ function Episodes(props: FilmTabProps) {
           </button>
         </form>
       </div>
-      <Section loading="Loading episodes…">
+      <Section fallback={<TabPending label="Episodes" />}>
         <Show
           when={episodes().length}
           fallback={
@@ -208,7 +208,7 @@ function Services(props: FilmTabProps) {
           }
         />
       </p>
-      <Loading fallback={<p class="animate-pulse text-muted">Loading services…</p>}>
+      <Loading fallback={<TabPending label="Services" />}>
         <ServiceList services={services()} region={region()} />
       </Loading>
     </div>
@@ -291,22 +291,8 @@ function Subtitles(props: FilmTabProps) {
   );
 }
 
-const loadPlot = async (...args: Parameters<typeof import("../sources/wikipedia").wikipediaPlot>) =>
-  (await import("../sources/wikipedia")).wikipediaPlot(...args);
-
-function Spoilers(props: FilmTabProps) {
-  const plot = createFetch((signal) =>
-    loadPlot(
-      {
-        name: props.title.name,
-        year: props.title.year,
-        wikidata: props.details().wikidata,
-        anime: props.title.ref.source === "anime",
-        series: props.title.space === "series",
-      },
-      signal,
-    ),
-  );
+function Spoilers(props: FilmExtraProps) {
+  const plot = createMemo(props.loadPlot);
   return (
     <Show
       when={plot()}
@@ -314,7 +300,6 @@ function Spoilers(props: FilmTabProps) {
     >
       {(found) => (
         <article class="grid max-w-[75ch] gap-4">
-          <p class="text-sm text-muted">The full plot, from Wikipedia. It reveals the ending.</p>
           <div class="leading-relaxed whitespace-pre-line">{found().text}</div>
           <a class="link text-sm" href={found().link} target="_blank" rel="noopener noreferrer">
             Read on Wikipedia

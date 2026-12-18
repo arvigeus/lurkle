@@ -1,18 +1,19 @@
 // The tabs of a movie or series page.
 import { createSignal, For, lazy, Show } from "solid-js";
+import { createSharedRequest } from "../lib/fetching";
 import { secure } from "../lib/url";
 import type { Title } from "../media";
 import type { Person, TitleDetails } from "../sources/types";
 import { Flag } from "../ui/Flag";
 import { Lightbox } from "../ui/Lightbox";
-import { Section } from "../ui/Status";
+import { Section, TabPending } from "../ui/Status";
 import { Fact, PROSE } from "./parts";
 
 export type FilmTab =
   | "overview"
   | "cast"
   | "episodes"
-  | "more"
+  | "collections"
   | "services"
   | "subtitles"
   | "spoilers";
@@ -21,7 +22,7 @@ export const FILM_TAB_LABEL: Record<FilmTab, string> = {
   overview: "Overview",
   cast: "Cast",
   episodes: "Episodes",
-  more: "More like this",
+  collections: "Collections",
   services: "Services",
   subtitles: "Subtitles",
   spoilers: "Spoilers",
@@ -34,7 +35,7 @@ export function filmTabs(
 ): FilmTab[] {
   const tabs: FilmTab[] = ["overview", "cast"];
   if (title.space === "series") tabs.push("episodes");
-  tabs.push("more");
+  tabs.push("collections");
   if (title.ref.source !== "anime" && (keys.tmdb || keys.watchmode)) tabs.push("services");
   if (keys.opensubtitles) tabs.push("subtitles");
   tabs.push("spoilers");
@@ -55,13 +56,35 @@ export interface FilmTabProps {
 // Tabs past the overview load on first use.
 const FilmExtraTab = lazy(() => import("./FilmExtras"));
 
+export type FilmExtraProps = FilmTabProps & {
+  loadPlot: () => ReturnType<typeof import("../sources/wikipedia").wikipediaPlot>;
+};
+
 export function FilmTabContent(props: FilmTabProps) {
+  // TitlePage keys this view by title. Switching tabs only replaces the section below.
+  const loadPlot = createSharedRequest(async (signal) => {
+    const title = {
+      name: props.title.name,
+      year: props.title.year,
+      wikidata: props.details().wikidata,
+      anime: props.title.ref.source === "anime",
+      series: props.title.space === "series",
+    };
+    return import("../sources/wikipedia").then((m) => m.wikipediaPlot(title, signal));
+  });
   return (
-    <Section>
-      <Show when={props.tab === "overview"} fallback={<FilmExtraTab {...props} />}>
-        <Overview {...props} />
-      </Show>
-    </Section>
+    // A fresh boundary lets the selected tab render immediately while its data loads.
+    <Show when={props.tab} keyed>
+      {(tab) => (
+        <Section fallback={<TabPending label={FILM_TAB_LABEL[tab]} />}>
+          {tab === "overview" ? (
+            <Overview {...props} />
+          ) : (
+            <FilmExtraTab {...props} tab={tab} loadPlot={loadPlot} />
+          )}
+        </Section>
+      )}
+    </Show>
   );
 }
 

@@ -225,6 +225,15 @@
   }
 }
 
+@keyframes tab-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @utility scrollbar-thin {
   scrollbar-width: thin;
 }

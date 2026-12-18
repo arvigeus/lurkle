@@ -179,21 +179,6 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
               </button>
             </div>
           </Show>
-          <p class="mt-5 text-xs text-muted">
-            Lurkle uses{" "}
-            <a class="link" href="/licenses/lucide.txt">
-              Lucide icons
-            </a>
-            ,{" "}
-            <a class="link" href="/licenses/twemoji-country-flags.txt">
-              Twemoji flags
-            </a>{" "}
-            and{" "}
-            <a class="link" href="/licenses/hls.js.txt">
-              hls.js
-            </a>
-            .
-          </p>
 
           {/* Covers the dialog's bottom padding too, or the form shows below it. */}
           <div class="sticky -bottom-6 -mx-6 mt-4 -mb-6 grid gap-2 border-t border-line bg-panel px-6 pt-3 pb-9 max-sm:-mx-4 max-sm:px-4">
