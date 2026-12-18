@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vite-plus/test";
+import { ServiceError } from "../lib/http";
+import { encodeProviders, readProviders } from "./file";
+import {
+  combineProviders,
+  isValidTemplate,
+  playsInLurkle,
+  readingProviders,
+  resolveTemplate,
+  type Provider,
+} from "./provider";
+
+const values = { title: "The Matrix", id: 603, series: false, imdbId: "tt0133093", tmdbId: 603 };
+
+describe("resolveTemplate", () => {
+  it("fills placeholders, encoded", () => {
+    expect(resolveTemplate("https://example.org/s?q={title}&i={imdbId}", values)).toBe(
+      "https://example.org/s?q=The%20Matrix&i=tt0133093",
+    );
+  });
+
+  it("picks the movie or series word", () => {
+    const template = "https://example.org/{kind:movie|tv}/{tmdbId}";
+    expect(resolveTemplate(template, values)).toBe("https://example.org/movie/603");
+    expect(resolveTemplate(template, { ...values, series: true })).toBe(
+      "https://example.org/tv/603",
+    );
+  });
+
+  it("chooses the first nonblank value and validates even unused keys", () => {
+    const template = "https://example.org/{isbn|title}";
+    expect(resolveTemplate(template, { ...values, isbn: "  ", title: "A/B & C" })).toBe(
+      "https://example.org/A%2FB%20%26%20C",
+    );
+    expect(resolveTemplate(template, { ...values, isbn: "080442957X" })).toBe(
+      "https://example.org/080442957X",
+    );
+    expect(isValidTemplate("https://example.org/{title|unknown}")).toBe(false);
+    expect(() => resolveTemplate("https://example.org/{isbn|archiveId}", values)).toThrow(
+      ServiceError,
+    );
+  });
+
+  it("preserves only safe Standard Ebooks paths", () => {
+    const template = "https://example.org/{isbn|standardEbooksId|title}";
+    expect(resolveTemplate(template, { ...values, standardEbooksId: "a/b/c" })).toBe(
+      "https://example.org/a/b/c",
+    );
+    for (const standardEbooksId of ["a", "a//b", "../b", "a/%2f", "a/b?c", "a/b#c", "/a/b"]) {
+      expect(() => resolveTemplate(template, { ...values, standardEbooksId })).toThrow(
+        ServiceError,
+      );
+    }
+  });
+
+  it("names the missing value", () => {
+    expect(() => resolveTemplate("https://example.org/{malId}", values)).toThrow(/no malId/);
+  });
+
+  it("refuses unknown placeholders", () => {
+    expect(() => resolveTemplate("https://example.org/{secret}", values)).toThrow(ServiceError);
+  });
+
+  it("keeps a value from changing the host", () => {
+    const url = resolveTemplate("https://example.org/{title}", {
+      ...values,
+      title: "@evil.example/x",
+    });
+    expect(new URL(url).hostname).toBe("example.org");
+  });
+
+  it.each([
+    "http://example.org/{id}",
+    "javascript:alert(1)//{id}",
+    "https://user:pw@example.org/{id}",
+    "{id}",
+    "",
+  ])("rejects the unsafe template %j", (template) => {
+    expect(isValidTemplate(template)).toBe(false);
+  });
+
+  it("accepts every known placeholder", () => {
+    expect(
+      isValidTemplate(
+        "https://example.org/{title}/{id}/{imdbId}/{tmdbId}/{malId}/{anilistId}/{season}/{episode}/{isbn}/{archiveId}/{gutenbergId}/{standardEbooksId}/{artist}",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("playsInLurkle", () => {
+  it("plays streams and media files in place", () => {
+    expect(playsInLurkle("stream", "https://example.org/page")).toBe(true);
+    expect(playsInLurkle("link", "https://example.org/a/video.m3u8")).toBe(true);
+    expect(playsInLurkle("link", "https://example.org/song.MP3")).toBe(true);
+  });
+
+  it("opens other links in a new tab", () => {
+    expect(playsInLurkle("link", "https://example.org/watch?file=video.mp4")).toBe(false);
+  });
+});
+
+const provider = (name: string, url = "https://example.org/{imdbId}"): Provider => ({
+  space: "movies",
+  name,
+  mode: "link",
+  url,
+});
+
+describe("provider lists", () => {
+  it("combines lists without repeating a provider; the first one wins", () => {
+    const combined = combineProviders(
+      [provider("Mine")],
+      [provider("Theirs"), provider("Other", "https://b.example/{id}")],
+    );
+    expect(combined.map((p) => p.name)).toEqual(["Mine", "Other"]);
+  });
+
+  it("round-trips a provider file", () => {
+    const providers = [
+      provider("A"),
+      { ...provider("B", "https://b.example/{title}.m3u8"), mode: "stream" as const },
+    ];
+    expect(readProviders(encodeProviders(providers))).toEqual(providers);
+  });
+
+  it("reads a bare array with labels and the default mode", () => {
+    expect(
+      readProviders(
+        JSON.stringify([{ space: "Series", name: " S ", url: "https://s.example/{id}" }]),
+      ),
+    ).toEqual([{ space: "series", name: "S", mode: "link", url: "https://s.example/{id}" }]);
+  });
+
+  it.each([
+    ["not JSON", "{", /JSON/],
+    ["another format", JSON.stringify({ format: "other", providers: [] }), /known version/],
+    [
+      "a newer version",
+      JSON.stringify({ format: "lurkle.providers", version: 2, providers: [] }),
+      /known version/,
+    ],
+    ["no providers", "[]", /no providers/],
+    [
+      "an unknown space",
+      JSON.stringify([{ space: "Games", name: "x", url: "https://x.example/{id}" }]),
+      /Provider 1/,
+    ],
+    [
+      "an HTTP template",
+      JSON.stringify([{ space: "Movies", name: "x", url: "http://x.example/{id}" }]),
+      /Provider 1/,
+    ],
+  ])("refuses %s", (_, text, message) => {
+    expect(() => readProviders(text)).toThrow(message);
+  });
+
+  it("refuses files over 1 MB before parsing", () => {
+    expect(() => readProviders(" ".repeat(1_000_001))).toThrow(/1 MB/);
+  });
+});
+
+describe("readingProviders", () => {
+  const book = { title: "Pride and Prejudice", id: "OL66554W", series: false };
+  it("always links to the work and skips unavailable editions", () => {
+    const links = readingProviders([], book);
+    expect(links.map((p) => resolveTemplate(p.url, book))).toEqual([
+      "https://openlibrary.org/works/OL66554W",
+    ]);
+  });
+
+  it("links directly to known editions and preserves custom labels without duplicates", () => {
+    const ids = {
+      ...book,
+      gutenbergId: "1342",
+      standardEbooksId: "jane-austen/pride-and-prejudice",
+    };
+    const custom: Provider = {
+      space: "books",
+      mode: "link",
+      name: "My Library",
+      url: "https://openlibrary.org/works/{id}",
+    };
+    const links = readingProviders([custom], ids);
+    expect(links.map((p) => p.name)).toEqual([
+      "My Library",
+      "Project Gutenberg",
+      "Standard Ebooks",
+    ]);
+    expect(links.map((p) => resolveTemplate(p.url, ids))).toEqual([
+      "https://openlibrary.org/works/OL66554W",
+      "https://www.gutenberg.org/ebooks/1342",
+      "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
+    ]);
+  });
+});

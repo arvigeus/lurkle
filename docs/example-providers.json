@@ -1,0 +1,60 @@
+{
+  "format": "lurkle.providers",
+  "version": 1,
+  "providers": [
+    {
+      "space": "Movies",
+      "name": "JustWatch",
+      "mode": "External link",
+      "url": "https://www.justwatch.com/us/search?q={title}"
+    },
+    {
+      "space": "Movies",
+      "name": "Letterboxd",
+      "mode": "External link",
+      "url": "https://letterboxd.com/imdb/{imdbId}/"
+    },
+    {
+      "space": "Movies",
+      "name": "IMDb",
+      "mode": "External link",
+      "url": "https://www.imdb.com/title/{imdbId}/"
+    },
+    {
+      "space": "Series",
+      "name": "JustWatch",
+      "mode": "External link",
+      "url": "https://www.justwatch.com/us/search?q={title}"
+    },
+    {
+      "space": "Series",
+      "name": "IMDb",
+      "mode": "External link",
+      "url": "https://www.imdb.com/title/{imdbId}/"
+    },
+    {
+      "space": "Anime",
+      "name": "MyAnimeList",
+      "mode": "External link",
+      "url": "https://myanimelist.net/anime/{malId}"
+    },
+    {
+      "space": "Anime",
+      "name": "Crunchyroll",
+      "mode": "External link",
+      "url": "https://www.crunchyroll.com/search?q={title}"
+    },
+    {
+      "space": "Books",
+      "name": "Goodreads",
+      "mode": "External link",
+      "url": "https://www.goodreads.com/search?q={title}"
+    },
+    {
+      "space": "Books",
+      "name": "WorldCat",
+      "mode": "External link",
+      "url": "https://search.worldcat.org/search?q={title}"
+    }
+  ]
+}

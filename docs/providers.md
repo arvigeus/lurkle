@@ -1,0 +1,104 @@
+# Providers
+
+A provider is an address template that says where a title can be watched, read or
+played. Lurkle fills the template for the open title and lists the result under Watch,
+Read or Play. The Read menu includes Open Library for every book.
+Project Gutenberg and Standard Ebooks appear when Open Library supplies their IDs.
+These built-in links stay out of provider exports. You can add more providers,
+import a file, or follow a list someone else keeps.
+
+## A provider
+
+| Field   | Values                                        |
+| ------- | --------------------------------------------- |
+| `space` | `Movies`, `Series`, `Anime`, `Books`, `Music` |
+| `name`  | Any text, shown in the menu                   |
+| `mode`  | `External link` (default) or `Direct stream`  |
+| `url`   | An HTTPS address template                     |
+
+- **External link** opens the address in a new tab.
+- **Direct stream** plays the address in Lurkle's player. Addresses ending in a media
+  file, such as `.m3u8`, `.mp4` or `.mp3`, play in Lurkle whatever the mode says.
+- A **Music** Direct stream provider plays every song through its address instead of
+  YouTube.
+
+Anime titles use Anime providers, not Movies or Series.
+
+## Placeholders
+
+| Placeholder          | Value                                   | Spaces                |
+| -------------------- | --------------------------------------- | --------------------- |
+| `{title}`            | The title's name, or the song's         | All                   |
+| `{id}`               | The ID in the title's own catalog       | All                   |
+| `{imdbId}`           | IMDb ID, such as `tt0133093`            | Movies, Series        |
+| `{tmdbId}`           | TMDB ID                                 | Movies, Series        |
+| `{malId}`            | MyAnimeList ID                          | Anime                 |
+| `{anilistId}`        | AniList ID                              | Anime                 |
+| `{season}`           | Season number                           | Series, Anime         |
+| `{episode}`          | Episode number                          | Series, Anime         |
+| `{isbn}`             | ISBN                                    | Books                 |
+| `{archiveId}`        | Internet Archive identifier             | Books                 |
+| `{gutenbergId}`      | Project Gutenberg number                | Books                 |
+| `{standardEbooksId}` | Standard Ebooks path                    | Books                 |
+| `{artist}`           | The book's author, or the song's artist | Books, Music          |
+| `{kind:a\|b}`        | `a` for movies, `b` for series          | Movies, Series, Anime |
+
+Use `{isbn|title}` to try the ISBN first and then the title. Every alternative must
+be a known placeholder. With a language filter, ISBN and Archive IDs come from
+the first matching edition. When you open a book, Lurkle checks other editions in the same language for missing Project Gutenberg and Standard Ebooks IDs.
+
+Values are URL-encoded except for validated Standard Ebooks paths such as
+`jane-austen/pride-and-prejudice`. Each segment allows only ASCII letters, digits,
+underscores and hyphens, and the path needs at least two segments.
+
+A title without a value that the template needs shows the
+provider greyed out, with the reason. For `{season}` and `{episode}`, choose an episode
+first in the Episodes tab.
+
+Example: `https://www.themoviedb.org/{kind:movie|tv}/{tmdbId}` opens
+`https://www.themoviedb.org/movie/603` for The Matrix.
+
+## Rules
+
+- The filled address must be HTTPS, without a user name or password.
+- `{name}` that isn't a placeholder above makes the template invalid.
+- Lurkle checks each template when it is added, imported or loaded.
+
+## The file format
+
+Settings → Playback providers → Export writes this file, and Import reads it:
+
+```json
+{
+  "format": "lurkle.providers",
+  "version": 1,
+  "providers": [
+    {
+      "space": "Movies",
+      "name": "Letterboxd",
+      "mode": "External link",
+      "url": "https://letterboxd.com/imdb/{imdbId}/"
+    }
+  ]
+}
+```
+
+A bare array of providers is accepted too. [example-providers.json](example-providers.json)
+is a longer example. A file is refused as a whole if any provider in it is invalid, and
+the message names the first one. Files over 1 MB are refused.
+
+Importing adds the file's providers to your own. A provider with the same space, mode
+and address as one you have is skipped.
+
+## Provider lists
+
+Settings → Provider list URL takes the HTTPS address of a provider file kept by someone
+else. Lurkle loads it at every visit and then every hour, and keeps the last good copy
+if a reload fails. Your own providers come first; a list's provider that repeats one of
+yours is dropped.
+
+The list's server must allow other sites to read it (CORS). Files on GitHub's
+`raw.githubusercontent.com` do.
+
+A provider list is a set of addresses someone else chooses. Follow only lists from
+people you trust.

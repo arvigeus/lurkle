@@ -1,0 +1,239 @@
+@import "tailwindcss";
+
+/* Only Lurkle's own palette exists, so a stray default color fails to build. */
+@theme {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-bg: #101114;
+  --color-deep: #090a0d;
+  --color-panel: #1a1b20;
+  --color-raised: #25262b;
+  --color-line: #2b2c31;
+  --color-edge: #33353b;
+  --color-fg: #f6f5f3;
+  --color-muted: #a2a4ad;
+  --color-icon: #aaadb7;
+  --color-accent: #ffbc68;
+  --color-accent-soft: #ffb5541a;
+  --color-danger: #ff8a7a;
+  --color-ok: #8fd19e;
+
+  --font-sans: system-ui, sans-serif;
+  --text-base: 15px;
+  --text-base--line-height: 1.45;
+
+  --shadow-float: 0 18px 70px #0007;
+
+  --radius-card: 9px;
+  --radius-control: 10px;
+
+  /* Player bar geometry, shared by the bar, the video window and the space it
+     leaves at the end of lists. */
+  --spacing-bar: 62px;
+  --spacing-video: 200px;
+}
+
+@font-face {
+  font-family: "Twemoji Country Flags";
+  /* Regional indicator letters and the tag characters of subdivision flags. */
+  unicode-range:
+    U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074,
+    U+E0077, U+E007F;
+  src: url("./assets/fonts/TwemojiCountryFlags.woff2") format("woff2");
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font: 15px/1.45 var(--font-sans);
+    scrollbar-color: #393b42 transparent;
+    /* Distance of the player from the bottom edge; the space tabs sit below it on narrow screens. */
+    --bar-bottom: 18px;
+    @media (width < 48rem) {
+      --bar-bottom: calc(70px + env(safe-area-inset-bottom));
+    }
+  }
+  /* Title pages cover the space tabs. */
+  :root:has([data-title-page]) {
+    --bar-bottom: 12px;
+  }
+  /* Windows draws two letters for flag emoji. flags.ts sets this class there,
+     and only then does the browser fetch the flag font. */
+  :root.flag-font .flag {
+    font-family: "Twemoji Country Flags", var(--font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.45;
+  }
+  dialog::backdrop {
+    background: #040508c9;
+    backdrop-filter: blur(8px);
+  }
+  ::placeholder {
+    color: #6d7079;
+  }
+}
+
+@layer components {
+  /* Text inputs and selects look alike everywhere. */
+  /* 16px, or phones zoom into the field on focus. */
+  .field {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #38393f;
+    border-radius: 9px;
+    background: var(--color-bg);
+    padding: 10px 11px;
+    color: var(--color-white);
+    font: inherit;
+    font-size: 16px;
+  }
+  .field:focus-visible {
+    outline-offset: 0;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-control);
+    padding: 9px 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: #ffffff12;
+  }
+  .btn:hover:not(:disabled) {
+    background: #ffffff1f;
+  }
+  .btn-primary {
+    background: var(--color-accent);
+    color: #1b1206;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #ffc985;
+  }
+  .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-control);
+    color: var(--color-icon);
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: #ffffff0e;
+    color: var(--color-white);
+  }
+  .icon-btn[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+  .link {
+    color: var(--color-accent);
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+}
+
+@layer components {
+  /* The played part of the track is white, the rest grey. --played is set from the position. */
+  .seek {
+    height: 16px;
+    appearance: none;
+    background: none;
+  }
+  .seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, white var(--played), #8a8a8a var(--played));
+  }
+  .seek::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: #8a8a8a;
+  }
+  .seek::-moz-range-progress {
+    height: 4px;
+    border-radius: 2px;
+    background: white;
+  }
+  .seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: white;
+  }
+  .seek::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: white;
+  }
+}
+
+@layer components {
+  /* Darkens the backdrop where the text of a title page sits: the left, and the bottom. */
+  .title-shade {
+    background:
+      linear-gradient(90deg, #08090cf5 0%, #090a0dd9 34%, #08090ca1 54%, #08090c17 83%),
+      linear-gradient(#090a0d42, transparent 36%, #090a0d54 64%, #090a0df5 100%);
+  }
+  .title-backdrop img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .title-landscape {
+    object-fit: cover;
+    object-position: 62% 32%;
+  }
+  /* A poster standing in for a missing backdrop fades in from the right. */
+  .title-preview {
+    object-fit: contain;
+    object-position: right;
+    mask-image: linear-gradient(90deg, transparent 42%, black 79%);
+  }
+  @media (width < 48rem) {
+    .title-shade {
+      background: linear-gradient(#090a0dab, transparent 16%, #090a0d77 34%, #090a0d 59%);
+    }
+    .title-backdrop img {
+      height: min(57dvh, 106vw);
+      object-fit: cover;
+      object-position: center 28%;
+      mask-image: linear-gradient(black 42%, transparent 100%);
+    }
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

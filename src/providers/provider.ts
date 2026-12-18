@@ -1,0 +1,173 @@
+// Providers are URL templates that say where a title can be watched or read.
+import { standardEbooksId } from "../lib/bookIds";
+import { ServiceError } from "../lib/http";
+import { secure } from "../lib/url";
+
+export const PROVIDER_SPACES = ["movies", "series", "anime", "books", "music"] as const;
+export type ProviderSpace = (typeof PROVIDER_SPACES)[number];
+export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
+  movies: "Movies",
+  series: "Series",
+  anime: "Anime",
+  books: "Books",
+  music: "Music",
+};
+
+/** `link` opens a page in a new tab; `stream` plays the address in Lurkle's player. */
+export type ProviderMode = "link" | "stream";
+export const MODE_LABEL: Record<ProviderMode, string> = {
+  link: "External link",
+  stream: "Direct stream",
+};
+
+export interface Provider {
+  space: ProviderSpace;
+  name: string;
+  mode: ProviderMode;
+  url: string;
+}
+
+/** Values a template can use. Missing ones make the template fail with a reason. */
+export interface TemplateValues {
+  title: string;
+  id: string | number;
+  series: boolean;
+  imdbId?: string;
+  tmdbId?: number;
+  malId?: number;
+  anilistId?: number;
+  season?: number;
+  episode?: number;
+  isbn?: string;
+  archiveId?: string;
+  gutenbergId?: string;
+  standardEbooksId?: string;
+  artist?: string;
+}
+
+const PLACEHOLDERS = [
+  "title",
+  "id",
+  "imdbId",
+  "tmdbId",
+  "malId",
+  "anilistId",
+  "season",
+  "episode",
+  "isbn",
+  "archiveId",
+  "gutenbergId",
+  "standardEbooksId",
+  "artist",
+] as const satisfies readonly (keyof TemplateValues)[];
+type Placeholder = (typeof PLACEHOLDERS)[number];
+const isPlaceholder = (key: string): key is Placeholder =>
+  (PLACEHOLDERS as readonly string[]).includes(key);
+
+/**
+ * Fill a template such as `https://example.org/{imdbId}` for one title.
+ * `{kind:movie|tv}` picks the first word for movies and the second for series.
+ */
+export function resolveTemplate(template: string, values: TemplateValues): string {
+  const url = template
+    .trim()
+    .replace(/\{kind:([^|{}]*)\|([^{}]*)\}/g, (_, movie: string, tv: string) =>
+      values.series ? tv : movie,
+    )
+    .replace(/\{(\w+(?:\|\w+)*)\}/g, (_, expression: string) => {
+      const keys = expression.split("|");
+      if (!keys.every(isPlaceholder))
+        throw new ServiceError(`{${expression}} contains an unknown placeholder.`);
+      const key = keys.find((k) => values[k] != null && String(values[k]).trim());
+      if (!key)
+        throw new ServiceError(`This title has no ${expression}, which the provider needs.`);
+      const value = values[key]!;
+      if (key === "standardEbooksId") {
+        if (typeof value !== "string" || !standardEbooksId.test(value))
+          throw new ServiceError("Invalid Standard Ebooks ID.");
+        return value;
+      }
+      return encodeURIComponent(value);
+    });
+  const resolved = !/[{}]/.test(url) && secure(url);
+  if (!resolved) throw new ServiceError("The provider’s address isn’t a valid HTTPS URL.");
+  return resolved;
+}
+
+// Fills every placeholder, to check that a template can resolve at all.
+const SAMPLE: TemplateValues = {
+  title: "Test",
+  id: 1,
+  series: false,
+  imdbId: "tt1",
+  tmdbId: 1,
+  malId: 1,
+  anilistId: 2,
+  season: 1,
+  episode: 1,
+  isbn: "1",
+  archiveId: "test",
+  gutenbergId: "1",
+  standardEbooksId: "author/title",
+  artist: "Test",
+};
+
+export function isValidTemplate(template: string): boolean {
+  try {
+    resolveTemplate(template, SAMPLE);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const MEDIA_FILE = /\.(?:m3u8|mp4|webm|m4v|mov|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
+
+/** Media files always play in Lurkle, whatever the provider's mode says. */
+export function playsInLurkle(mode: ProviderMode, url: string): boolean {
+  return mode === "stream" || MEDIA_FILE.test(new URL(url).pathname);
+}
+
+export const isHlsUrl = (url: string) => /\.m3u8(?:$|[?#])/i.test(url);
+
+const openLibrary: Provider = {
+  space: "books",
+  mode: "link",
+  name: "Open Library",
+  url: "https://openlibrary.org/works/{id}",
+};
+const gutenberg: Provider = {
+  space: "books",
+  mode: "link",
+  name: "Project Gutenberg",
+  url: "https://www.gutenberg.org/ebooks/{gutenbergId}",
+};
+const standardEbooks: Provider = {
+  space: "books",
+  mode: "link",
+  name: "Standard Ebooks",
+  url: "https://standardebooks.org/ebooks/{standardEbooksId}",
+};
+
+/** Built-in links stay out of saved provider lists. User labels take precedence. */
+export function readingProviders(configured: Provider[], values: TemplateValues): Provider[] {
+  const defaults = [openLibrary];
+  if (values.gutenbergId) defaults.push(gutenberg);
+  if (values.standardEbooksId) defaults.push(standardEbooks);
+  return combineProviders(configured, defaults);
+}
+
+const providerKey = (p: Provider) => JSON.stringify([p.space, p.mode, p.url]);
+
+/** Providers of all lists in order, without repeating one. */
+export function combineProviders(...lists: readonly Provider[][]): Provider[] {
+  const seen = new Set<string>();
+  return lists.flat().filter((provider) => {
+    const key = providerKey(provider);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export const sameProvider = (a: Provider, b: Provider) => providerKey(a) === providerKey(b);

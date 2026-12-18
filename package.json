@@ -1,0 +1,49 @@
+{
+  "name": "lurkle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "tsc -b && vp build",
+    "preview": "vp preview",
+    "size": "vpx scripts/size.ts TitleSpace+cinemeta TitleSpace+cinemeta+TitlePage+FilmView TitleSpace+openlibrary+TitlePage+BookView MusicSpace BroadcastSpace",
+    "types": "cf workers types",
+    "deploy": "cf deploy",
+    "prepare": "vp config"
+  },
+  "dependencies": {
+    "@lucide/solid": "^1.94.0",
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/web": "^2.0.5",
+    "hls.js": "^1.7.5",
+    "idb-keyval": "^6.3.0",
+    "solid-js": "^2.0.5",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
+    "vite-plus": "1.11.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "12.2.3",
+      "onFail": "download"
+    }
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261216.1": true
+  }
+}
