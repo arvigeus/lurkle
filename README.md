@@ -58,7 +58,11 @@ vp run deploy        # builds, then uploads
 ```
 
 `vp run types` regenerates the Worker's types in `.cloudflare/types` after a config
-change. No secrets or bindings are needed.
+change. No secrets or manual provisioning are needed. The `API_LIMIT` binding allows
+60 requests per minute per client IP for each of `/api/music` and `/api/mal`.
+Counters are approximate and local to each Cloudflare location. Clients sharing
+a public IP share its allowance. Rejected requests return HTTP 429 with a
+60-second retry delay and still count as Worker invocations.
 
 ## Documentation
 
@@ -76,7 +80,7 @@ change. No secrets or bindings are needed.
 - API keys go only to the service that issued them, from your browser. The one
   exception is the MyAnimeList client ID, which passes through Lurkle's Worker because
   MyAnimeList blocks browsers. The Worker neither stores, caches nor logs it.
-- A backup leaves keys out unless you choose "Backup with API keys".
+- Services backups include your playlist, provider list URL, favorites and title links. A backup without a subscription leaves your current one in place. Choose "Backup with API keys" to include keys. Providers have a separate export. Other preferences stay in this browser.
 - Keys in browser storage can be read by any script on the page. Lurkle's content
   security policy narrows that, but it does not protect keys against a cross-site
   scripting flaw.

@@ -1,5 +1,6 @@
 // Everything a title page loads beyond the item itself. Each section loads on
 // its own, so one failing service leaves the rest of the page intact.
+import { ApiLimitError } from "../lib/http";
 import type { Title } from "../media";
 import type { Keys } from "../settings/services";
 import { mdblistRatings, mergeRatings, omdbRatings, rating, type Rating } from "../sources/ratings";
@@ -26,11 +27,17 @@ export function mergeDetails(primary: TitleDetails, fallback: TitleDetails): Tit
 }
 
 /** A failure of an optional source leaves its part out. Cancellation still stops the page. */
-async function optional<T>(signal: AbortSignal, load: () => Promise<T>): Promise<T | undefined> {
+async function optional<T>(
+  signal: AbortSignal,
+  load: () => Promise<T>,
+  notify?: (message: string) => void,
+): Promise<T | undefined> {
   try {
     return await load();
   } catch (error) {
     if (signal.aborted) throw error;
+    if (error instanceof ApiLimitError)
+      notify?.("MyAnimeList details unavailable. " + error.message);
     return undefined;
   }
 }
@@ -48,6 +55,7 @@ export async function loadDetails(
   title: Title,
   keys: Keys,
   signal: AbortSignal,
+  notify: (message: string) => void,
 ): Promise<TitleDetails> {
   const { ref, space } = title;
   if (ref.source === "anime") {
@@ -55,7 +63,7 @@ export async function loadDetails(
     const [fromAnilist, fromMal] = await Promise.all([
       anilist().then((m) => m.anilistDetails(ref.id, signal)),
       client
-        ? optional(signal, async () => (await mal()).malDetails(ref.id, client, signal))
+        ? optional(signal, async () => (await mal()).malDetails(ref.id, client, signal), notify)
         : undefined,
     ]);
     return mergeDetails(fromMal ?? {}, fromAnilist);

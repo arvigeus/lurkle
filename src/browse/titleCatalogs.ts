@@ -1,5 +1,6 @@
 // Which catalog answers Movies, Series and Books, and the filters each offers.
 // The answer depends on the keys a person saved and on what they ask for.
+import { ApiLimitError } from "../lib/http";
 import { countryOptions } from "../lib/regions";
 import type { Book, Title } from "../media";
 import type { Keys } from "../settings/services";
@@ -140,6 +141,7 @@ export async function browseTitles(
   keys: Keys,
   region: string,
   signal: AbortSignal,
+  notify: (message: string) => void,
 ): Promise<Page<Title | Book>> {
   const { space, query, filters } = s;
   if (space === "books")
@@ -158,6 +160,8 @@ export async function browseTitles(
         if (result.items.length || page > 1) return result;
       } catch (error) {
         if (signal.aborted) throw error;
+        if (error instanceof ApiLimitError)
+          notify("Using AniList instead of MyAnimeList. " + error.message);
         // AniList answers the same selection without the client ID.
       }
     }

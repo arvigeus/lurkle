@@ -108,10 +108,32 @@ describe("the MyAnimeList endpoint", () => {
 });
 
 describe("routing", () => {
+  it.each(["/api/music", "/api/mal"])("throttles %s before dispatch", async (path) => {
+    const limit = vi.fn().mockResolvedValue({ success: false });
+    const request = new Request("https://lurkle.example" + path + "?q=test", {
+      headers: { "CF-Connecting-IP": "192.0.2.1", "X-Forwarded-For": "192.0.2.2" },
+    });
+    const response = await route(request, vi.fn(), { limit });
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: path + ":192.0.2.1" });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("X-Lurkle-Limit")).toBe("minute");
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it("passes allowed requests on to the handler", async () => {
+    const request = new Request("https://lurkle.example/api/mal");
+    const response = await route(request, vi.fn(), {
+      limit: vi.fn().mockResolvedValue({ success: true }),
+    });
+    expect(response.status).toBe(405);
+  });
+
   it("answers only its endpoints", async () => {
     const response = await route(
       new Request("https://lurkle.example/api/proxy?url=https://evil.example"),
       () => undefined,
+      { limit: vi.fn() },
     );
     expect(response.status).toBe(404);
   });

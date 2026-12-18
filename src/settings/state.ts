@@ -54,7 +54,11 @@ export function createSettingsState(initial: {
       setSettings(next);
       await save("settings", next);
     },
-    /** Replace everything without saving, after a backup was restored or storage cleared. */
+    restoreLibrarySettings(values: Settings, list: ProviderList | null) {
+      setProviderList(list);
+      setSettings({ ...settings(), keys: values.keys, playlist: values.playlist });
+    },
+    /** Replace everything without saving after storage is cleared. */
     reset(values: {
       settings: Settings;
       providers: Provider[];

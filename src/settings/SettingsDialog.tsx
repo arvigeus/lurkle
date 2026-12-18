@@ -14,7 +14,7 @@ import { download } from "../lib/download";
 import { describeError } from "../lib/http";
 import { count } from "../lib/text";
 import { encodeProviders, MAX_FILE_SIZE, readProviders } from "../providers/file";
-import { loadProviderList, type ProviderList } from "../providers/list";
+import { loadProviderList, refreshProviderList, type ProviderList } from "../providers/list";
 import {
   combineProviders,
   isValidTemplate,
@@ -27,7 +27,7 @@ import {
   type ProviderSpace,
 } from "../providers/provider";
 import { canInstall, install } from "../pwa/install";
-import { clearAll, EMPTY, saveAll, type Stored } from "../storage";
+import { clearAll, EMPTY, saveAll } from "../storage";
 import { Dialog } from "../ui/Dialog";
 import { Menu, MenuItem } from "../ui/Menu";
 import { encodeBackup, readBackup } from "./backup";
@@ -95,8 +95,8 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         <form id="settings" onSubmit={save} onInput={() => setProblem("")} class="grid pt-3">
           <Section
             title="Services"
-            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Import and Export move everything saved here to another browser."
-            tools={<BackupButtons onRestored={close} />}
+            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Backups include your playlist, provider list subscription, favorites, title links and optionally API keys. Export providers separately below."
+            tools={<BackupButtons onRestored={close} onError={setProblem} />}
           >
             <div class="grid grid-cols-4 gap-3 max-md:grid-cols-2">
               <For each={SERVICES}>
@@ -570,7 +570,12 @@ function ProviderListEditor(props: {
       <Show when={props.list}>
         {(list) => (
           <p class="text-sm text-muted">
-            {count(list().providers.length, "provider")}, loaded {when(list().updated)}.
+            {list().updated
+              ? count(list().providers.length, "provider") +
+                ", loaded " +
+                when(list().updated) +
+                "."
+              : "Provider list not yet loaded."}
             <Show when={list().error}> Last check failed: {list().error}</Show>
           </p>
         )}
@@ -579,32 +584,54 @@ function ProviderListEditor(props: {
   );
 }
 
-/** Everything saved here in one file, to move to another browser. */
-function BackupButtons(props: { onRestored: () => void }) {
+/** Move the library and optional service keys between browsers. */
+function BackupButtons(props: { onRestored: () => void; onError: (message: string) => void }) {
   const app = useContext(AppContext);
   let fileInput!: HTMLInputElement;
-  const current = (): Stored => ({
+  const current = () => ({
     settings: app.settings.settings(),
-    providers: app.settings.ownProviders(),
     providerList: app.settings.providerList(),
     favorites: app.favorites.all(),
     links: app.links.all(),
-    remembered: app.remembered(),
   });
   const exportBackup = (withKeys: boolean) =>
     download("lurkle-backup.json", encodeBackup(current(), withKeys), "application/json");
   async function restore(file: File | undefined) {
     if (!file) return;
     try {
-      const next = readBackup(await file.text(), current());
-      if (!confirm("Replace your settings, providers, favorites and links with this backup?"))
+      const text = await file.text();
+      const saved = current();
+      const next = readBackup(text, saved);
+      const subscription = next.providerList !== saved.providerList ? next.providerList : null;
+      const listMessage = subscription
+        ? "\nSubscribe to the provider list at " + new URL(subscription.url).origin + "?"
+        : "";
+      const keyMessage =
+        next.settings.keys === saved.settings.keys
+          ? "Your API keys will stay unchanged."
+          : "This will also replace your API keys.";
+      if (
+        !confirm(
+          `Replace your playlist, favorites and title links? ${keyMessage}${listMessage}\n\nThe backup contains ${count(next.favorites.length, "favorite")} and ${count(next.links.length, "title link")}.`,
+        )
+      )
         return;
       await saveAll(next);
-      app.replaceAll(next);
+      app.settings.restoreLibrarySettings(next.settings, next.providerList);
+      app.favorites.reset(next.favorites);
+      app.links.reset(next.links);
       app.notify("Backup restored.");
       props.onRestored();
+      if (subscription) {
+        const refreshed = await refreshProviderList(subscription);
+        await app.settings
+          .updateList(subscription, refreshed)
+          .catch(() => app.notify("Couldn’t save the refreshed provider list."));
+        if (refreshed.error)
+          app.notify("Subscription restored. Couldn’t load the provider list yet.");
+      }
     } catch (error) {
-      app.notify(describeError(error, "Couldn’t restore the backup."));
+      props.onError(describeError(error, "Couldn’t restore the backup."));
     } finally {
       fileInput.value = "";
     }
@@ -615,7 +642,7 @@ function BackupButtons(props: { onRestored: () => void }) {
         type="button"
         class={SEGMENT}
         aria-label="Import a backup"
-        title="Restore settings, providers, favorites and links from a backup"
+        title="Restore playlist, provider list subscription, favorites, title links and optional API keys from a backup"
         onClick={() => fileInput.click()}
       >
         <Download size={15} />
@@ -623,7 +650,7 @@ function BackupButtons(props: { onRestored: () => void }) {
       </button>
       <Menu
         class={SEGMENT}
-        title="Back up settings, providers, favorites and links"
+        title="Back up playlist, provider list subscription, favorites, title links and optional API keys"
         label={
           <>
             <Upload size={15} />

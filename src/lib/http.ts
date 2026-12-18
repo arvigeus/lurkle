@@ -11,6 +11,34 @@ export class ServiceError extends Error {
   }
 }
 
+const serviceName = (url: string) => (url.startsWith("/") ? "Lurkle" : new URL(url).hostname);
+
+export class ApiLimitError extends ServiceError {}
+
+// Cloudflare can reject the request before our Worker runs. Only error 1027
+// confirms daily exhaustion. Other edge rules can also return a bare 429.
+async function checkApiLimit(response: Response) {
+  const { status, headers } = response;
+  if (status === 429 && headers.get("X-Lurkle-Limit") === "minute")
+    throw new ApiLimitError("Too many requests. Try again in a minute.", status);
+
+  const body = await response.text().catch(() => "");
+  const text = body.replace(/<[^>]+>/g, " ");
+  if (
+    headers.get("cf-error-code") === "1027" ||
+    /(?:error(?:\s+code)?[\s:]*|["'](?:error_)?code["']\s*:\s*["']?)1027\b/i.test(text)
+  )
+    throw new ApiLimitError(
+      "Lurkle’s daily Cloudflare request limit has been reached. It resets at 00:00 UTC.",
+      status,
+    );
+  if (status === 429)
+    throw new ApiLimitError(
+      "Requests are temporarily limited. Try again later. If the daily limit was reached, it resets at 00:00 UTC.",
+      status,
+    );
+}
+
 export interface RequestOptions {
   signal?: AbortSignal;
   /** Milliseconds before the request gives up. */
@@ -61,13 +89,14 @@ export async function request(url: string, options: RequestOptions = {}): Promis
     });
   } catch (error) {
     if (isAbort(error)) throw error;
-    throw new ServiceError("Couldn’t reach " + new URL(url).hostname + ".");
+    throw new ServiceError("Couldn’t reach " + serviceName(url) + ".");
   }
+  if (!response.ok && /^\/api\/(music|mal)(?:\?|$)/.test(url)) await checkApiLimit(response);
   if (!response.ok)
     throw new ServiceError(
       response.status === 401 || response.status === 403
         ? "The service refused the request. Check your key in Settings."
-        : new URL(url).hostname + " returned HTTP " + response.status + ".",
+        : serviceName(url) + " returned HTTP " + response.status + ".",
       response.status,
     );
   return response;
@@ -79,7 +108,7 @@ export async function getJson<T>(url: string, options?: RequestOptions): Promise
     return (await response.json()) as T;
   } catch (error) {
     if (isAbort(error)) throw error;
-    throw new ServiceError(new URL(url).hostname + " sent an unreadable answer.");
+    throw new ServiceError(serviceName(url) + " sent an unreadable answer.");
   }
 }
 

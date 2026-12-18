@@ -181,8 +181,9 @@ interface TitleRequest {
 /** One list for one request; a new request mounts a new feed and cancels this one. */
 function TitleFeed(props: { request: TitleRequest; search: string; noun: string }) {
   const { selection, keys, region } = props.request;
+  const { notify } = useContext(AppContext);
   const feed = createFeed(
-    (cursor, signal) => browseTitles(selection, Number(cursor ?? 1), keys, region, signal),
+    (cursor, signal) => browseTitles(selection, Number(cursor ?? 1), keys, region, signal, notify),
     { key: itemKey },
   );
   return (

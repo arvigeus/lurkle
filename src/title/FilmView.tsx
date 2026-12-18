@@ -34,7 +34,7 @@ export default function FilmView(props: { title: Title }) {
   const [art, setArt] = createSignal<{ title: Title; src?: string }>();
   const details = createFetch(async (signal) => {
     const title = props.title;
-    const data = await loadDetails(title, app.settings.keys(), signal);
+    const data = await loadDetails(title, app.settings.keys(), signal, app.notify);
     if (!signal.aborted) setArt({ title, src: secure(data.backdrop) });
     return data;
   });

@@ -3,16 +3,28 @@ import { handleMal } from "./mal";
 import { handleMusic } from "./music";
 import { privateJson } from "./respond";
 
-export function route(
+export async function route(
   request: Request,
   waitUntil: (work: Promise<unknown>) => void,
-): Promise<Response> | Response {
+  limiter: RateLimit,
+): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if (pathname === "/api/music") return handleMusic(request, waitUntil);
-  if (pathname === "/api/mal") return handleMal(request);
-  return privateJson({ error: "Not found." }, 404);
+  if (pathname !== "/api/music" && pathname !== "/api/mal")
+    return privateJson({ error: "Not found." }, 404);
+
+  // No accounts here. Use the edge-supplied address, never a client ID or query.
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const { success } = await limiter.limit({ key: pathname + ":" + ip });
+  if (!success) {
+    const response = privateJson({ error: "Too many requests. Try again in a minute." }, 429);
+    response.headers.set("X-Lurkle-Limit", "minute");
+    response.headers.set("Retry-After", "60");
+    return response;
+  }
+  return pathname === "/api/music" ? handleMusic(request, waitUntil) : handleMal(request);
 }
 
 export default {
-  fetch: (request, _env, context) => route(request, (work) => context.waitUntil(work)),
+  fetch: (request, env, context) =>
+    route(request, (work) => context.waitUntil(work), env.API_LIMIT),
 } satisfies ExportedHandler<Env>;
