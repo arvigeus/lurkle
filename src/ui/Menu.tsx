@@ -11,6 +11,7 @@ export function Menu(props: {
   label: JSX.Element;
   class?: string;
   title?: string;
+  disabled?: boolean;
   children: JSX.Element;
 }) {
   const id = props.id ?? createUniqueId();
@@ -31,6 +32,7 @@ export function Menu(props: {
         type="button"
         popovertarget={id}
         title={props.title}
+        disabled={props.disabled}
         class={props.class ?? "btn"}
       >
         {props.label}

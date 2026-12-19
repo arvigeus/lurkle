@@ -163,20 +163,19 @@ const standardEbooks: Provider = {
 export function bookSearchUrl(provider: Provider, query: string) {
   const title = query.trim();
   if (!title || provider.space !== "books" || provider.mode !== "link") return;
-  const url = resolveTemplate(provider.url, { title, id: "", series: false });
-  if (!playsInLurkle(provider.mode, url)) return url;
+  try {
+    const url = resolveTemplate(provider.url, { title, id: "", series: false });
+    if (!playsInLurkle(provider.mode, url)) return url;
+  } catch {
+    // A direct book link can require an ISBN, work ID or author.
+    return undefined;
+  }
 }
 
 export function bookSearchProviders(providers: Provider[]) {
-  const available = providers.filter((p) => {
-    if (!/\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url)) return false;
-    try {
-      return !!bookSearchUrl(p, "test");
-    } catch {
-      // A direct book link can require an ISBN, work ID or author.
-      return false;
-    }
-  });
+  const available = providers.filter(
+    (p) => /\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url) && bookSearchUrl(p, "test"),
+  );
   return combineProviders(available);
 }
 

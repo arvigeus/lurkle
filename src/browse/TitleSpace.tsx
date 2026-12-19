@@ -10,8 +10,7 @@ import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } f
 import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { AppContext } from "../app/context";
 import { bookSearchProviders, bookSearchUrl } from "../providers/provider";
-import { openExternal } from "../lib/url";
-import { describeError } from "../lib/http";
+import { Menu, MenuItem } from "../ui/Menu";
 import { itemKey } from "../media";
 import { isFilmSpace, isTitleSpace, SPACE_LABEL, type TitleSpace } from "../spaces";
 import { asFilters, listSearch, param, rememberedSearch, sameJson } from "./address";
@@ -49,17 +48,6 @@ export default function TitleSpace(props: RouteSectionProps) {
   const destinations = createMemo(() =>
     searchingBooks() ? bookSearchProviders(app.settings.providers()) : [],
   );
-  function openBookSearch(select: HTMLSelectElement, query: string) {
-    const provider = destinations()[select.selectedIndex - 1];
-    select.selectedIndex = 0;
-    if (!provider) return;
-    try {
-      const url = bookSearchUrl(provider, query);
-      if (url) openExternal(url);
-    } catch (error) {
-      app.notify(describeError(error, "Couldn’t open the book search."));
-    }
-  }
   const base = createMemo(
     () => ({
       space: space(),
@@ -142,18 +130,28 @@ export default function TitleSpace(props: RouteSectionProps) {
           searchTools={
             destinations().length
               ? (draft) => (
-                  <select
-                    aria-label="Book search provider"
+                  <Menu
                     title="Search another site in a new tab"
                     disabled={!draft().trim()}
-                    class="h-11 min-w-0 max-w-[min(34vw,240px)] truncate rounded-control bg-transparent px-1 hover:bg-white/5 disabled:opacity-50 [&_option]:bg-panel"
-                    onChange={(event) => openBookSearch(event.currentTarget, draft())}
+                    class="flex h-11 items-center gap-1 rounded-control px-1 hover:bg-white/5 disabled:opacity-50"
+                    label={
+                      <>
+                        Search on… <ChevronDown size={16} />
+                      </>
+                    }
                   >
-                    <option value="" disabled selected>
-                      Search on…
-                    </option>
-                    <For each={destinations()}>{(p) => <option>{p.name}</option>}</For>
-                  </select>
+                    {/* A direct link tap works on iOS even when a select change cannot open a popup. */}
+                    <For each={destinations()}>
+                      {(provider) => (
+                        <Show
+                          when={bookSearchUrl(provider, draft())}
+                          fallback={<MenuItem disabled>{provider.name}</MenuItem>}
+                        >
+                          {(url) => <MenuItem href={url()}>{provider.name}</MenuItem>}
+                        </Show>
+                      )}
+                    </For>
+                  </Menu>
                 )
               : undefined
           }
