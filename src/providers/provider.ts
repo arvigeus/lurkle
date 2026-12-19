@@ -159,6 +159,27 @@ const standardEbooks: Provider = {
   url: "https://standardebooks.org/ebooks/{standardEbooksId}",
 };
 
+/** Search has free text only. Leave identifiers blank so {isbn|title} falls back to title. */
+export function bookSearchUrl(provider: Provider, query: string) {
+  const title = query.trim();
+  if (!title || provider.space !== "books" || provider.mode !== "link") return;
+  const url = resolveTemplate(provider.url, { title, id: "", series: false });
+  if (!playsInLurkle(provider.mode, url)) return url;
+}
+
+export function bookSearchProviders(providers: Provider[]) {
+  const available = providers.filter((p) => {
+    if (!/\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url)) return false;
+    try {
+      return !!bookSearchUrl(p, "test");
+    } catch {
+      // A direct book link can require an ISBN, work ID or author.
+      return false;
+    }
+  });
+  return combineProviders(available);
+}
+
 /** Built-in links stay out of saved provider lists. User labels take precedence. */
 export function readingProviders(configured: Provider[], values: TemplateValues): Provider[] {
   const defaults = [openLibrary];

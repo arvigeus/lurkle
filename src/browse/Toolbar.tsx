@@ -25,7 +25,8 @@ export function Toolbar(props: {
   after?: JSX.Element;
   /** Controls at the start of the tools on the right, such as a country picker. */
   tools?: JSX.Element;
-  searchTools?: JSX.Element;
+  /** Read the current text even before the delayed catalog search runs. */
+  searchTools?: (draft: () => string) => JSX.Element;
   onCloseSearch?: () => void;
 }) {
   let input: HTMLInputElement | undefined;
@@ -122,7 +123,7 @@ export function Toolbar(props: {
           open() && props.searchTools !== undefined && "shrink-0",
         ]}
       >
-        {open() && props.searchTools !== undefined ? props.searchTools : props.tools}
+        {open() && props.searchTools !== undefined ? props.searchTools(draft) : props.tools}
         <Show when={!open()}>
           <button
             type="button"

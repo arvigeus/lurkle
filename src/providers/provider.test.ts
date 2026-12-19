@@ -7,6 +7,8 @@ import { encodeBackup } from "../settings/backup";
 import { EMPTY } from "../storage";
 import { readProviders } from "./file";
 import {
+  bookSearchProviders,
+  bookSearchUrl,
   combineProviders,
   isValidTemplate,
   playsInLurkle,
@@ -169,6 +171,35 @@ describe("provider lists", () => {
 
   it("refuses files over 1 MB before parsing", () => {
     expect(() => readProviders(" ".repeat(1_000_001))).toThrow(/1 MB/);
+  });
+});
+
+describe("book search", () => {
+  const search: Provider = {
+    space: "books",
+    mode: "link",
+    name: "Library",
+    url: "https://example.org/find?q={isbn|title}",
+  };
+  it("uses free text as the fallback and encodes the query only once", () => {
+    expect(bookSearchUrl(search, "  A/B & C?  ")).toBe(
+      "https://example.org/find?q=A%2FB%20%26%20C%3F",
+    );
+    expect(bookSearchUrl(search, "  ")).toBeUndefined();
+  });
+  it("only offers configured search templates, without duplicates or direct links", () => {
+    expect(bookSearchProviders([])).toEqual([]);
+    const options = bookSearchProviders([
+      search,
+      search,
+      { ...search, space: "movies" },
+      { ...search, mode: "stream" },
+      ...["{id}", "{isbn}", "{title}/{artist}", "{title}.mp3", "static"].map((path) => ({
+        ...search,
+        url: "https://example.org/" + path,
+      })),
+    ]);
+    expect(options).toEqual([search]);
   });
 });
 

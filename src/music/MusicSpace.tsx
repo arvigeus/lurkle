@@ -175,11 +175,11 @@ export default function MusicSpace() {
             {typePicker()}
           </Show>
         }
-        searchTools={
+        searchTools={() => (
           <Show when={!favorites() && (!collection() || collection()?.type === "artists")}>
             {typePicker()}
           </Show>
-        }
+        )}
         onCloseSearch={() => {
           if (!collection() && !selection().genre)
             setSearch({ q: undefined, type: undefined }, { replace: true });

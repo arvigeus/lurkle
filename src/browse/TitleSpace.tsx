@@ -6,9 +6,12 @@ import {
   useSearchParams,
   type RouteSectionProps,
 } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, lazy, Show, useContext } from "solid-js";
+import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } from "solid-js";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { AppContext } from "../app/context";
+import { bookSearchProviders, bookSearchUrl } from "../providers/provider";
+import { openExternal } from "../lib/url";
+import { describeError } from "../lib/http";
 import { itemKey } from "../media";
 import { isFilmSpace, isTitleSpace, SPACE_LABEL, type TitleSpace } from "../spaces";
 import { asFilters, listSearch, param, rememberedSearch, sameJson } from "./address";
@@ -42,6 +45,21 @@ export default function TitleSpace(props: RouteSectionProps) {
   // The route only matches title spaces; the fallback keeps the type honest.
   const space = (): TitleSpace => (isTitleSpace(params.space) ? params.space : "movies");
   const favorites = () => param(search, "view") === "favorites";
+  const searchingBooks = () => space() === "books" && !favorites();
+  const destinations = createMemo(() =>
+    searchingBooks() ? bookSearchProviders(app.settings.providers()) : [],
+  );
+  function openBookSearch(select: HTMLSelectElement, query: string) {
+    const provider = destinations()[select.selectedIndex - 1];
+    select.selectedIndex = 0;
+    if (!provider) return;
+    try {
+      const url = bookSearchUrl(provider, query);
+      if (url) openExternal(url);
+    } catch (error) {
+      app.notify(describeError(error, "Couldn’t open the book search."));
+    }
+  }
   const base = createMemo(
     () => ({
       space: space(),
@@ -121,6 +139,24 @@ export default function TitleSpace(props: RouteSectionProps) {
           }
           searchLabel={"Search " + (favorites() ? "favorites" : noun())}
           query={base().query}
+          searchTools={
+            destinations().length
+              ? (draft) => (
+                  <select
+                    aria-label="Book search provider"
+                    title="Search another site in a new tab"
+                    disabled={!draft().trim()}
+                    class="h-11 min-w-0 max-w-[min(34vw,240px)] truncate rounded-control bg-transparent px-1 hover:bg-white/5 disabled:opacity-50 [&_option]:bg-panel"
+                    onChange={(event) => openBookSearch(event.currentTarget, draft())}
+                  >
+                    <option value="" disabled selected>
+                      Search on…
+                    </option>
+                    <For each={destinations()}>{(p) => <option>{p.name}</option>}</For>
+                  </select>
+                )
+              : undefined
+          }
           onQuery={(q) => setSearch({ q: q || undefined }, { replace: true })}
           favorites={favorites()}
           onFavorites={() =>

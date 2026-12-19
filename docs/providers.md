@@ -25,6 +25,14 @@ import a file, or follow a list someone else keeps.
 Use `Anime movies` and `Anime series` for different URL formats. Shared `Anime` entries
 apply to both. For films, `{episode}` resolves to 1 for hosts that treat a film as a single episode.
 
+## Searching for books
+
+Books search lists only configured external links that work with just the search text.
+Choosing one immediately opens the search in a new tab. Use
+`{title}` or `{isbn|title}` in the template. The latter uses the ISBN on a book
+page when available and falls back to the typed words in search. A template that
+requires an identifier or author is only available on individual books.
+
 ## Placeholders
 
 | Placeholder          | Value                                   | Spaces                |

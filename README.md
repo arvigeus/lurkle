@@ -82,6 +82,10 @@ The **Read** menu includes Open Library and, when available, Internet Archive
 scans, Project Gutenberg and Standard Ebooks. Add external links for other
 services.
 
+Books searches as you type. If you've configured reading providers that accept
+search terms, choose one under **Search on…** to open its results in a new tab.
+Pressing **Enter** searches only in Lurkle.
+
 ### Add providers
 
 There are three ways to add providers in **Settings**.
