@@ -1,5 +1,14 @@
 // Settings: keys, music playlist, providers, backup. Changes apply when saved.
-import { createMemo, createSignal, For, onSettled, Show, untrack, useContext } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+  useContext,
+} from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Download from "@lucide/solid/icons/download";
 import ExternalLink from "@lucide/solid/icons/external-link";
@@ -7,6 +16,7 @@ import Info from "@lucide/solid/icons/info";
 import MonitorDown from "@lucide/solid/icons/monitor-down";
 import Pencil from "@lucide/solid/icons/pencil";
 import Plus from "@lucide/solid/icons/plus";
+import RefreshCw from "@lucide/solid/icons/refresh-cw";
 import Trash from "@lucide/solid/icons/trash";
 import Upload from "@lucide/solid/icons/upload";
 import { AppContext, type SettingsRequest } from "../app/context";
@@ -45,26 +55,42 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
   const [keys, setKeys] = createSignal<Keys>({ ...start.keys });
   const [playlist, setPlaylist] = createSignal(start.settings.playlist);
   const [providers, setProviders] = createSignal<Provider[]>([...start.own]);
-  const [list, setList] = createSignal<ProviderList | null>(start.list);
+  const [address, setAddress] = createSignal(start.list?.url ?? "");
+  const listChanged = () => address().trim() !== (saved.providerList()?.url ?? "");
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
   const [problem, setProblem] = createSignal("");
-  const [busy, setBusy] = createSignal(false);
+  const [busy, setBusy] = createSignal<"save" | "refresh">();
   const [exporting, setExporting] = createSignal(false);
   let dialogBody!: HTMLDivElement;
 
   const changed = createMemo(
     () =>
-      JSON.stringify([keys(), playlist(), providers(), list()]) !==
-      JSON.stringify([
-        saved.keys(),
-        saved.settings().playlist,
-        saved.ownProviders(),
-        saved.providerList(),
-      ]),
+      listChanged() ||
+      JSON.stringify([keys(), playlist(), providers()]) !==
+        JSON.stringify([saved.keys(), saved.settings().playlist, saved.ownProviders()]),
   );
   const close = () => dialogBody.closest("dialog")?.close();
 
+  async function refresh() {
+    if (busy()) return;
+    setBusy("refresh");
+    setProblem("");
+    try {
+      const providerList = await loadProviderList(address(), controller.signal);
+      if (controller.signal.aborted) return;
+      await saved.save({ providerList });
+      setAddress(providerList.url);
+    } catch (error) {
+      setProblem(describeError(error, "Couldn’t refresh the provider list."));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   async function save(event: SubmitEvent) {
     event.preventDefault();
+    if (busy()) return;
     const typed = playlist().trim();
     const id = typed ? playlistId(typed) : "";
     if (typed && !id)
@@ -74,25 +100,42 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         value?.trim() ? [[key, value.trim()]] : [],
       ),
     );
-    setBusy(true);
+    setBusy("save");
+    setProblem("");
     try {
+      const subscription = listChanged()
+        ? {
+            providerList: address().trim()
+              ? await loadProviderList(address(), controller.signal)
+              : null,
+          }
+        : {};
+      if (controller.signal.aborted) return;
       await saved.save({
         settings: { ...saved.settings(), keys: cleanKeys, playlist: id },
         providers: providers(),
-        providerList: list(),
+        ...subscription,
       });
       close();
-    } catch {
-      setProblem("Couldn’t save. Browser storage may be full or unavailable.");
+    } catch (error) {
+      setProblem(
+        describeError(error, "Couldn’t save. Browser storage may be full or unavailable."),
+      );
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
 
   return (
     <Dialog title="Settings" onClose={() => app.closeSettings()} class="w-[min(760px,95vw)]">
       <div ref={dialogBody}>
-        <form id="settings" onSubmit={save} onInput={() => setProblem("")} class="grid pt-3">
+        <form
+          id="settings"
+          onSubmit={save}
+          onInput={() => setProblem("")}
+          class="grid pt-3"
+          inert={!!busy()}
+        >
           <Section
             title="Services"
             help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
@@ -152,9 +195,15 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
 
           <Section
             title="Playback providers"
-            help="A provider is an address template that says where a title can be watched, read or played. Lurkle ships none. A provider list is a provider file that someone else keeps at an HTTPS address; Lurkle reloads it every hour and keeps the last copy if it can’t."
+            help="A provider is an address template that says where a title can be watched, read or played. Lurkle ships none. A provider list is a provider file that someone else keeps at an HTTPS address; Lurkle checks for updates hourly and keeps the last working copy. Refresh saves the URL immediately. To unsubscribe, clear the URL and save."
           >
-            <ProviderListEditor list={list()} onChange={setList} />
+            <ProviderListEditor
+              list={saved.providerList()}
+              address={address()}
+              onChange={setAddress}
+              refreshing={busy() === "refresh"}
+              onRefresh={() => void refresh()}
+            />
             <ProviderEditor
               providers={providers()}
               onChange={setProviders}
@@ -198,8 +247,8 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
               <span class="flex-1 text-right text-sm text-muted">
                 {changed() ? "Unsaved changes" : ""}
               </span>
-              <button type="submit" class="btn btn-primary" disabled={busy() || !changed()}>
-                Save
+              <button type="submit" class="btn btn-primary" disabled={!!busy() || !changed()}>
+                {busy() === "save" ? "Saving…" : "Save"}
               </button>
             </div>
           </div>
@@ -449,19 +498,11 @@ const modeOf = (value: string): ProviderMode => (value === "stream" ? "stream" :
 
 function ProviderListEditor(props: {
   list: ProviderList | null;
-  onChange: (list: ProviderList | null) => void;
+  address: string;
+  onChange: (address: string) => void;
+  refreshing: boolean;
+  onRefresh: () => void;
 }) {
-  const [address, setAddress] = createSignal(untrack(() => props.list?.url ?? ""));
-  const [status, setStatus] = createSignal<{ busy?: boolean; error?: string }>({});
-  async function load() {
-    setStatus({ busy: true });
-    try {
-      props.onChange(await loadProviderList(address()));
-      setStatus({});
-    } catch (error) {
-      setStatus({ error: describeError(error, "Couldn’t load the list.") });
-    }
-  }
   const when = (time: number) => new Date(time).toLocaleString();
   return (
     <div class="grid gap-1.5">
@@ -474,43 +515,27 @@ function ProviderListEditor(props: {
           class="field min-w-0 flex-1"
           type="url"
           placeholder="https://…/providers.json"
-          value={address()}
-          onInput={(e) => setAddress(e.currentTarget.value)}
+          value={props.address}
+          onInput={(e) => props.onChange(e.currentTarget.value)}
         />
         <button
           type="button"
-          class="btn"
-          disabled={status().busy || !address().trim()}
-          onClick={() => void load()}
+          class="icon-btn"
+          title="Refresh and save provider list"
+          aria-label="Refresh provider list"
+          aria-busy={props.refreshing ? "true" : "false"}
+          disabled={props.refreshing || !props.address.trim()}
+          onClick={props.onRefresh}
         >
-          {status().busy ? "Loading…" : "Load"}
+          <RefreshCw size={18} class={props.refreshing ? "animate-spin" : undefined} />
         </button>
-        <Show when={props.list}>
-          <button
-            type="button"
-            class="btn"
-            onClick={() => {
-              props.onChange(null);
-              setAddress("");
-            }}
-          >
-            Remove
-          </button>
-        </Show>
       </div>
-      <Show when={status().error}>
-        {(error) => (
-          <p role="alert" class="text-sm text-danger">
-            {error()}
-          </p>
-        )}
-      </Show>
-      <Show when={props.list}>
+      <Show when={props.address.trim() === props.list?.url && props.list}>
         {(list) => (
           <p class="text-sm text-muted">
             {list().updated
               ? count(list().providers.length, "provider") +
-                ", loaded " +
+                ", last refreshed " +
                 when(list().updated) +
                 "."
               : "Provider list not yet loaded."}

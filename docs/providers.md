@@ -98,8 +98,10 @@ Publish only the providers section. Never host a private backup. Hosted lists ha
 version 1 list format.
 
 Settings → Provider list URL takes the HTTPS address of a provider file kept by someone
-else. Lurkle loads it at every visit and then every hour, and keeps the last good copy
-if a reload fails. Your own providers come first; a list's provider that repeats one of
+else. Save loads a new URL. The refresh icon fetches and saves just the list immediately.
+Clear the address and save to unsubscribe. Lurkle checks for updates when you open it,
+return to the tab or leave it open, once the last check is at least an hour old.
+If a check fails, Lurkle keeps the last working copy. Your own providers come first; a list's provider that repeats one of
 yours is dropped.
 
 The list's server must allow other sites to read it (CORS). Files on GitHub's

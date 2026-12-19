@@ -21,28 +21,28 @@ export function createSettingsState(initial: {
     combineProviders(ownProviders(), providerList()?.providers ?? []),
   );
 
+  function apply(values: Partial<typeof initial>) {
+    if (values.settings) setSettings(values.settings);
+    if (values.providers) setOwnProviders(values.providers);
+    if (values.providerList !== undefined) setProviderList(values.providerList);
+  }
+
   return {
     settings,
     keys,
     ownProviders,
     providerList,
     providers,
-    /** Save the Settings dialog. */
-    async save(next: {
-      settings: Settings;
-      providers: Provider[];
-      providerList: ProviderList | null;
-    }) {
+    /** A manual refresh persists just the list, leaving the other drafts alone. */
+    async save(next: Partial<typeof initial>) {
       await saveAll(next);
-      setSettings(next.settings);
-      setOwnProviders(next.providers);
-      setProviderList(next.providerList);
+      apply(next);
     },
     /** Keep a reloaded list. Ignored when Settings replaced the list meanwhile. */
     async updateList(previous: ProviderList, next: ProviderList) {
-      if (providerList()?.url !== previous.url) return;
-      setProviderList(next);
+      if (providerList() !== previous) return;
       await save("providerList", next);
+      if (providerList() === previous) setProviderList(next);
     },
     async setRegion(region: string) {
       const next = { ...settings(), region };
@@ -60,10 +60,6 @@ export function createSettingsState(initial: {
       await save("settings", next);
     },
     /** Apply a committed import or a full reset to the live settings. */
-    reset(values: Partial<typeof initial>) {
-      if (values.settings) setSettings(values.settings);
-      if (values.providers) setOwnProviders(values.providers);
-      if (values.providerList !== undefined) setProviderList(values.providerList);
-    },
+    reset: apply,
   };
 }

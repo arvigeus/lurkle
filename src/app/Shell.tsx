@@ -31,24 +31,23 @@ export function Shell(props: { children?: JSX.Element }) {
   const app = useContext(AppContext);
 
   onSettled(() => {
-    // Loaded at every visit, then hourly while the page stays open.
+    // Startup and returning to the tab respect the same persisted check time.
     let running = false;
-    async function refreshList(force = false) {
+    async function refreshList() {
       const list = app.settings.providerList();
-      if (!list || running || (!force && document.hidden)) return;
+      if (!list || running || document.hidden) return;
       running = true;
       try {
         // Only people with a list load the code that reads one.
         const { isStale, refreshProviderList } = await import("../providers/list");
-        if (force || isStale(list))
-          await app.settings.updateList(list, await refreshProviderList(list));
+        if (isStale(list)) await app.settings.updateList(list, await refreshProviderList(list));
       } catch {
         // The last copy stays in use; Settings shows when it was loaded.
       } finally {
         running = false;
       }
     }
-    void refreshList(true);
+    void refreshList();
     const timer = setInterval(refreshList, LIST_CHECK_INTERVAL);
     const onVisible = () => void refreshList();
     document.addEventListener("visibilitychange", onVisible);

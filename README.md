@@ -91,11 +91,11 @@ There are three ways to add providers in **Settings**.
 2. **From a file.** **Services → Import** restores the providers in a backup.
    This replaces your own providers after confirmation.
 3. **From a link.** Paste the address of a JSON file into **Provider list URL**.
-   Lurkle loads the list every time you open it, and every hour while it stays
-   open. When its author changes the file, the change reaches you too.
+   Choose **Save** or use the refresh icon to save just the list immediately.
+   To unsubscribe, clear the URL and choose **Save**.
 
-Select **Save** after editing providers or the list URL. Your own providers come first. If a
-list can't be reached, Lurkle keeps using the last copy it loaded.
+Your own providers come first. Lurkle checks for updates hourly, even across
+restarts. If a list can't be reached, Lurkle keeps the last working copy.
 
 The [example provider file](docs/example-providers.json) includes JustWatch,
 Letterboxd, IMDb, MyAnimeList, Goodreads and others. Replace the

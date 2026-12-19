@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { matchesSpace, providerSpaceOf, templateValues } from "./title";
 import example from "../../docs/example-providers.json?raw";
 import { ServiceError } from "../lib/http";
+import { isStale, REFRESH_INTERVAL } from "./list";
 import { encodeBackup } from "../settings/backup";
 import { EMPTY } from "../storage";
 import { readProviders } from "./file";
@@ -112,6 +113,13 @@ const provider = (name: string, url = "https://example.org/{imdbId}"): Provider 
 });
 
 describe("provider lists", () => {
+  it("reuses the last check across visits for one hour, even after a failed attempt", () => {
+    const checked = 10 * REFRESH_INTERVAL;
+    const list = { url: "https://example.org/list", providers: [], updated: checked, checked };
+    expect(isStale(list, checked + REFRESH_INTERVAL - 1)).toBe(false);
+    expect(isStale(list, checked + REFRESH_INTERVAL)).toBe(true);
+    expect(isStale({ ...list, updated: 1, error: "Offline" }, checked + 1)).toBe(false);
+  });
   it("combines lists without repeating a provider; the first one wins", () => {
     const combined = combineProviders(
       [provider("Mine")],
