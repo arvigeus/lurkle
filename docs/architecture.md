@@ -141,8 +141,8 @@ shell offline. Hashed assets are served cache-first. hls.js, the flag font and
 
 - Keys stay in the browser. Requests that carry one use `cache: "no-store"` and refuse
   redirects, so a key reaches only the service that issued it.
-- Services backups contain saved API keys in plain text. Keep them private.
-  Provider exports omit service keys.
+- Backups include API keys in plain text by default. For a public list, select only
+  Playback providers and check the templates for private tokens.
 - Imported provider files, provider lists and backups are validated before use. So is
   everything read from storage.
 - Every address from a catalog, provider or file passes `secure` or `webLink`

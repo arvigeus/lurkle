@@ -68,12 +68,12 @@ Example: `https://www.themoviedb.org/{kind:movie|tv}/{tmdbId}` opens
 
 ## The file format
 
-Settings → Playback providers → Export writes this file, and Import reads it:
+In Settings → Services → Export, select only Playback providers to make a file like this.
 
 ```json
 {
-  "format": "lurkle.providers",
-  "version": 1,
+  "format": "lurkle.backup",
+  "version": 2,
   "providers": [
     {
       "space": "Movies",
@@ -85,14 +85,17 @@ Settings → Playback providers → Export writes this file, and Import reads it
 }
 ```
 
-A bare array of providers is accepted too. [example-providers.json](example-providers.json)
-is a longer example. A file is refused as a whole if any provider in it is invalid, and
-the message names the first one. Files over 1 MB are refused.
-
-Importing adds the file's providers to your own. A provider with the same space, mode
-and address as one you have is skipped.
+[example-providers.json](example-providers.json) is a longer example. Settings → Services →
+Import replaces the selected backup sections after confirmation. A providers-only backup
+replaces your own templates and leaves the subscription and other settings alone.
+See [example-backup.json](example-backup.json) for all six sections. Imports require
+`lurkle.backup` version 2 and reject the entire file if any section is invalid.
 
 ## Provider lists
+
+Publish only the providers section. Never host a private backup. Hosted lists have a
+1 MB limit and can also use a bare array of provider entries or the `lurkle.providers`
+version 1 list format.
 
 Settings → Provider list URL takes the HTTPS address of a provider file kept by someone
 else. Lurkle loads it at every visit and then every hour, and keeps the last good copy

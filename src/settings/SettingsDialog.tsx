@@ -13,10 +13,9 @@ import { AppContext, type SettingsRequest } from "../app/context";
 import { download } from "../lib/download";
 import { describeError } from "../lib/http";
 import { count } from "../lib/text";
-import { encodeProviders, MAX_FILE_SIZE, readProviders } from "../providers/file";
+
 import { loadProviderList, refreshProviderList, type ProviderList } from "../providers/list";
 import {
-  combineProviders,
   isValidTemplate,
   MODE_LABEL,
   PROVIDER_SPACE_LABEL,
@@ -30,7 +29,7 @@ import { canInstall, install } from "../pwa/install";
 import { clearAll, EMPTY, saveAll } from "../storage";
 import { Dialog } from "../ui/Dialog";
 
-import { encodeBackup, readBackup } from "./backup";
+import { encodeBackup, readBackup, SECTION_LABEL, SECTIONS, type BackupSection } from "./backup";
 import { playlistId, SERVICES, type Keys } from "./services";
 
 export default function SettingsDialog(props: { request: SettingsRequest }) {
@@ -49,6 +48,7 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
   const [list, setList] = createSignal<ProviderList | null>(start.list);
   const [problem, setProblem] = createSignal("");
   const [busy, setBusy] = createSignal(false);
+  const [exporting, setExporting] = createSignal(false);
   let dialogBody!: HTMLDivElement;
 
   const changed = createMemo(
@@ -95,8 +95,15 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         <form id="settings" onSubmit={save} onInput={() => setProblem("")} class="grid pt-3">
           <Section
             title="Services"
-            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Backups include your playlist, provider list subscription, favorites, title links and API keys. Keep the exported file private. Export providers separately below."
-            tools={<BackupButtons onRestored={close} onError={setProblem} />}
+            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
+            tools={
+              <BackupButtons
+                onExport={() => setExporting(true)}
+                changed={changed()}
+                onRestored={close}
+                onError={setProblem}
+              />
+            }
           >
             <div class="grid grid-cols-4 gap-3 max-md:grid-cols-2">
               <For each={SERVICES}>
@@ -146,7 +153,6 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
           <Section
             title="Playback providers"
             help="A provider is an address template that says where a title can be watched, read or played. Lurkle ships none. A provider list is a provider file that someone else keeps at an HTTPS address; Lurkle reloads it every hour and keeps the last copy if it can’t."
-            tools={<ProviderFileButtons providers={providers()} onChange={setProviders} />}
           >
             <ProviderListEditor list={list()} onChange={setList} />
             <ProviderEditor
@@ -198,6 +204,9 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
             </div>
           </div>
         </form>
+        <Show when={exporting()}>
+          <ExportDialog onClose={() => setExporting(false)} />
+        </Show>
       </div>
     </Dialog>
   );
@@ -228,7 +237,7 @@ function Section(props: {
         >
           <Info size={16} />
         </button>
-        <div class="ml-auto flex overflow-hidden rounded-[10px] border border-edge *:not-first:border-l *:not-first:border-edge">
+        <div class="ml-auto flex empty:hidden overflow-hidden rounded-[10px] border border-edge *:not-first:border-l *:not-first:border-edge">
           {props.tools}
         </div>
       </div>
@@ -434,62 +443,6 @@ function ProviderEditor(props: {
   );
 }
 
-/** Import and export of the person's own providers, as a provider file. */
-function ProviderFileButtons(props: {
-  providers: Provider[];
-  onChange: (providers: Provider[]) => void;
-}) {
-  const app = useContext(AppContext);
-  let fileInput!: HTMLInputElement;
-  async function importFile(file: File | undefined) {
-    if (!file) return;
-    try {
-      if (file.size > MAX_FILE_SIZE) throw new Error("The provider file is larger than 1 MB.");
-      const next = combineProviders(props.providers, readProviders(await file.text()));
-      props.onChange(next);
-      app.notify(
-        `Imported ${count(next.length - props.providers.length, "new provider")}. Save to keep them.`,
-      );
-    } catch (error) {
-      app.notify(describeError(error, "Couldn’t read the file."));
-    } finally {
-      fileInput.value = "";
-    }
-  }
-  return (
-    <>
-      <button
-        type="button"
-        class={SEGMENT}
-        aria-label="Import providers"
-        onClick={() => fileInput.click()}
-      >
-        <Download size={15} />
-        Import
-      </button>
-      <button
-        type="button"
-        class={SEGMENT}
-        aria-label="Export providers"
-        disabled={!props.providers.length}
-        onClick={() =>
-          download("lurkle-providers.json", encodeProviders(props.providers), "application/json")
-        }
-      >
-        <Upload size={15} />
-        Export
-      </button>
-      <input
-        ref={fileInput}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(e) => void importFile(e.currentTarget.files?.[0])}
-      />
-    </>
-  );
-}
-
 const spaceOf = (value: string): ProviderSpace =>
   PROVIDER_SPACES.find((s) => s === value) ?? "movies";
 const modeOf = (value: string): ProviderMode => (value === "stream" ? "stream" : "link");
@@ -569,42 +522,117 @@ function ProviderListEditor(props: {
   );
 }
 
-/** Move the library and optional service keys between browsers. */
-function BackupButtons(props: { onRestored: () => void; onError: (message: string) => void }) {
+function ExportDialog(props: { onClose: () => void }) {
+  const app = useContext(AppContext);
+  const [selected, setSelected] = createSignal<readonly BackupSection[]>(SECTIONS);
+  let body!: HTMLDivElement;
+  const close = () => body.closest("dialog")?.close();
+  function exportFile() {
+    const text = encodeBackup(
+      {
+        settings: app.settings.settings(),
+        providers: app.settings.ownProviders(),
+        providerList: app.settings.providerList(),
+        favorites: app.favorites.all(),
+        links: app.links.all(),
+      },
+      selected(),
+    );
+    download("lurkle-backup.json", text, "application/json");
+    close();
+  }
+  return (
+    <Dialog title="Export backup" onClose={props.onClose}>
+      <div ref={body} class="grid gap-4 pt-2">
+        <fieldset>
+          <legend class="mb-2 text-sm text-muted">Choose which saved sections to include.</legend>
+          <For each={SECTIONS}>
+            {(key) => (
+              <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 hover:bg-white/5">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-accent"
+                  checked={selected().includes(key)}
+                  onChange={(e) =>
+                    setSelected(
+                      e.currentTarget.checked
+                        ? [...selected(), key]
+                        : selected().filter((k) => k !== key),
+                    )
+                  }
+                />
+                {SECTION_LABEL[key]}
+              </label>
+            )}
+          </For>
+        </fieldset>
+        <Show
+          when={selected().some(
+            (key) => key === "keys" || key === "providers" || key === "providerListUrl",
+          )}
+        >
+          <p class="text-sm text-muted">
+            The file is unencrypted. Keep API keys and private provider URLs safe.
+          </p>
+        </Show>
+        <div class="flex justify-end gap-2">
+          <button class="btn" type="button" onClick={close}>
+            Cancel
+          </button>
+          <button
+            class="btn btn-primary"
+            type="button"
+            disabled={!selected().length}
+            onClick={exportFile}
+          >
+            <Upload size={15} />
+            Export
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function BackupButtons(props: {
+  onExport: () => void;
+  changed: boolean;
+  onRestored: () => void;
+  onError: (message: string) => void;
+}) {
   const app = useContext(AppContext);
   let fileInput!: HTMLInputElement;
-  const current = () => ({
-    settings: app.settings.settings(),
-    providerList: app.settings.providerList(),
-    favorites: app.favorites.all(),
-    links: app.links.all(),
-  });
-  const exportBackup = () =>
-    download("lurkle-backup.json", encodeBackup(current()), "application/json");
   async function restore(file: File | undefined) {
     if (!file) return;
     try {
       const text = await file.text();
-      const saved = current();
-      const next = readBackup(text, saved);
-      const subscription = next.providerList !== saved.providerList ? next.providerList : null;
-      const listMessage = subscription
-        ? "\nSubscribe to the provider list at " + new URL(subscription.url).origin + "?"
-        : "";
-      const keyMessage =
-        next.settings.keys === saved.settings.keys
-          ? "Your API keys will stay unchanged."
-          : "This will also replace your API keys.";
-      if (
-        !confirm(
-          `Replace your playlist, favorites and title links? ${keyMessage}${listMessage}\n\nThe backup contains ${count(next.favorites.length, "favorite")} and ${count(next.links.length, "title link")}.`,
-        )
-      )
-        return;
-      await saveAll(next);
-      app.settings.restoreLibrarySettings(next.settings, next.providerList);
-      app.favorites.reset(next.favorites);
-      app.links.reset(next.links);
+      const { sections, changes } = readBackup(text, {
+        settings: app.settings.settings(),
+        providerList: app.settings.providerList(),
+      });
+      const subscription = changes.providerList;
+      const summary = sections.map((key) => {
+        if (key === "providerListUrl")
+          return (
+            "Provider list URL — " +
+            (subscription
+              ? new URL(subscription.url).origin
+              : subscription === null
+                ? "remove subscription"
+                : "unchanged")
+          );
+        if (key === "playlist")
+          return changes.settings?.playlist ? SECTION_LABEL[key] : "Music playlist (clear)";
+        const size =
+          key === "keys" ? Object.keys(changes.settings?.keys ?? {}).length : changes[key]?.length;
+        return SECTION_LABEL[key] + " (" + (size || "clear") + ")";
+      });
+      const warning = props.changed ? "\n\nUnsaved settings edits will be discarded." : "";
+      if (!confirm("Replace these saved sections?\n\n" + summary.join("\n") + warning)) return;
+      await saveAll(changes);
+      app.settings.reset(changes);
+      if (changes.favorites) app.favorites.reset(changes.favorites);
+      if (changes.links) app.links.reset(changes.links);
       app.notify("Backup restored.");
       props.onRestored();
       if (subscription) {
@@ -627,7 +655,7 @@ function BackupButtons(props: { onRestored: () => void; onError: (message: strin
         type="button"
         class={SEGMENT}
         aria-label="Import a backup"
-        title="Restore playlist, provider list subscription, favorites, title links and optional API keys from a backup"
+        title="Import selected sections from a backup"
         onClick={() => fileInput.click()}
       >
         <Download size={15} />
@@ -636,8 +664,8 @@ function BackupButtons(props: { onRestored: () => void; onError: (message: strin
       <button
         type="button"
         class={SEGMENT}
-        title="Export backup including API keys"
-        onClick={exportBackup}
+        title="Choose sections to export"
+        onClick={() => props.onExport()}
       >
         <Upload size={15} /> Export
       </button>

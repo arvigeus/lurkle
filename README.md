@@ -84,17 +84,17 @@ services.
 
 ### Add providers
 
-There are three ways to add providers in **Settings** under **Playback providers**.
+There are three ways to add providers in **Settings**.
 
-1. **By hand.** Select **+ Add provider**, then pick the space and the mode,
+1. **By hand.** Under **Playback providers**, select **+ Add provider**, then pick the space and the mode,
    and enter a name and a URL template.
-2. **From a file.** **Import** adds the providers of a JSON file to yours.
-   **Export** saves yours as `lurkle-providers.json`, for a backup or another browser.
+2. **From a file.** **Services → Import** restores the providers in a backup.
+   This replaces your own providers after confirmation.
 3. **From a link.** Paste the address of a JSON file into **Provider list URL**.
    Lurkle loads the list every time you open it, and every hour while it stays
    open. When its author changes the file, the change reaches you too.
 
-Select **Save** when you are done. Your own providers come first. If a
+Select **Save** after editing providers or the list URL. Your own providers come first. If a
 list can't be reached, Lurkle keeps using the last copy it loaded.
 
 The [example provider file](docs/example-providers.json) includes JustWatch,
@@ -113,15 +113,20 @@ opens in a new tab and appears only on that movie or series.
 
 ### Private backups
 
-In **Settings → Services**, **Export** saves your API keys, music playlist,
-provider list URL, favorites and title links in one unencrypted JSON file.
-**Keep it private.** Export your own providers separately under
-**Playback providers**.
+In **Settings → Services**, choose **Export**. All six sections start checked.
+Keep them all for a [full backup](docs/example-backup.json), or select just
+**Playback providers** to share your templates. The provider list URL is a
+separate choice. Save any edits before exporting.
 
-**Import** replaces your playlist, favorites and title links after confirmation.
-If you edit the [example backup](docs/example-backup.json) by hand, leave out
-`keys` or `providerListUrl` to keep the ones you already have. Device preferences
-such as shuffle and repeat stay in the browser.
+**Keep full backups private.** API keys and private URLs appear in plain text.
+
+**Import** shows which sections it will replace before you confirm. Omitted
+sections stay as they are. An empty section clears the saved value. For example,
+`"favorites": []` clears your favorites and `"providerListUrl": null` removes
+the subscription. Device preferences such as shuffle and repeat stay in the browser.
+
+Import accepts version 2 backups only. Earlier backups and standalone provider
+files cannot be imported.
 
 ### Placeholders
 
@@ -158,13 +163,12 @@ every song instead. Website providers for Music aren't used.
 
 ### File format
 
-Export writes this format. Import and provider lists accept it, or just the list
-of providers on its own.
+A backup containing only playback providers looks like this.
 
 ```json
 {
-  "format": "lurkle.providers",
-  "version": 1,
+  "format": "lurkle.backup",
+  "version": 2,
   "providers": [
     {
       "space": "Series",
@@ -183,13 +187,13 @@ of providers on its own.
 | `mode`  | `External link` (the default when left out) or `Direct stream`                  |
 | `url`   | HTTPS URL template                                                              |
 
-A file can be up to 1 MB. If an entry is invalid, Lurkle names it and imports
-nothing. Provider files never contain keys or favorites, but URLs can contain private
-tokens. Check before you share. See the [provider guide](docs/providers.md)
-for more examples and the full list of placeholders.
+Backups can be up to 20 MB. If any section is invalid, nothing is imported.
+Check templates for private tokens before sharing. See the
+[provider guide](docs/providers.md) for more examples.
 
 ### Host a list
 
+Export only **Playback providers** and keep the file under 1 MB.
 A list can live at any HTTPS address that lets other sites read it (CORS).
 Two options on GitHub work well.
 

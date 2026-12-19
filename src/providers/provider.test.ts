@@ -2,7 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { matchesSpace, providerSpaceOf, templateValues } from "./title";
 import example from "../../docs/example-providers.json?raw";
 import { ServiceError } from "../lib/http";
-import { encodeProviders, readProviders } from "./file";
+import { encodeBackup } from "../settings/backup";
+import { EMPTY } from "../storage";
+import { readProviders } from "./file";
 import {
   combineProviders,
   isValidTemplate,
@@ -118,12 +120,12 @@ describe("provider lists", () => {
     expect(combined.map((p) => p.name)).toEqual(["Mine", "Other"]);
   });
 
-  it("round-trips a provider file", () => {
+  it("accepts a providers-only backup as a hosted list", () => {
     const providers = [
       provider("A"),
       { ...provider("B", "https://b.example/{title}.m3u8"), mode: "stream" as const },
     ];
-    expect(readProviders(encodeProviders(providers))).toEqual(providers);
+    expect(readProviders(encodeBackup({ ...EMPTY, providers }, ["providers"]))).toEqual(providers);
   });
 
   it("reads a bare array with labels and the default mode", () => {

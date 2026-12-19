@@ -1,6 +1,6 @@
 {
-  "format": "lurkle.providers",
-  "version": 1,
+  "format": "lurkle.backup",
+  "version": 2,
   "providers": [
     {
       "space": "Movies",

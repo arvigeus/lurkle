@@ -59,7 +59,7 @@ the reason).
 | -------------------------------------------------------------------------------------------- | --------- | ------- | ----------------------------------------------------------- |
 | URL templates with placeholders and `{kind:a\|b}`                                            | essential | done    | HTTPS only, no credentials, values encoded                  |
 | Movies, Series, Anime (shared or split), Books, Music; modes External link and Direct stream | essential | done    | Media file extensions always play directly                  |
-| Import and export `lurkle.providers` v1 files                                                | essential | done    | Published interchange format, kept as is                    |
+| Import and export providers in partial backups                                               | essential | done    | Select Playback providers in Export                         |
 | Subscribed provider list by URL, hourly refresh, keeps last copy                             | essential | built   | Own providers first, duplicates dropped                     |
 | Links for one title                                                                          | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
 | "Player page" mode alias, `.lurkle` files                                                    | obsolete  | dropped | Old names                                                   |
@@ -99,7 +99,7 @@ the reason).
 | Music playlist                                                   | essential | done    |                                                              |
 | Streaming region                                                 | essential | built   | The browser's country, or the one chosen on the Services tab |
 | Provider editor                                                  | essential | done    |                                                              |
-| Private backup export and import                                 | useful    | built   | Includes saved API keys                                      |
+| Private backup export and import                                 | useful    | built   | Choose any of six sections, all selected by default          |
 | Clear all                                                        | essential | built   |                                                              |
 | Storage unavailable or corrupted: defaults and a notice          | essential | done    | Each stored value is validated on read                       |
 | Migrations of older settings                                     | obsolete  | dropped | No legacy storage compatibility                              |

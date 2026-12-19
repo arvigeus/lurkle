@@ -1,6 +1,6 @@
 {
   "format": "lurkle.backup",
-  "version": 1,
+  "version": 2,
   "keys": {
     "tmdb": "replace-with-your-tmdb-key",
     "omdb": "replace-with-your-omdb-key",
@@ -26,6 +26,14 @@
       "title": "The Matrix",
       "name": "Film details",
       "url": "https://www.themoviedb.org/movie/603"
+    }
+  ],
+  "providers": [
+    {
+      "space": "Series",
+      "name": "Home server",
+      "mode": "External link",
+      "url": "https://media.example.org/shows/{tmdbId}/{season}/{episode}"
     }
   ]
 }

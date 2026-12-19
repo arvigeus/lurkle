@@ -59,19 +59,11 @@ export function createSettingsState(initial: {
       setSettings(next);
       await save("settings", next);
     },
-    restoreLibrarySettings(values: Settings, list: ProviderList | null) {
-      setProviderList(list);
-      setSettings({ ...settings(), keys: values.keys, playlist: values.playlist });
-    },
-    /** Replace everything without saving after storage is cleared. */
-    reset(values: {
-      settings: Settings;
-      providers: Provider[];
-      providerList: ProviderList | null;
-    }) {
-      setSettings(values.settings);
-      setOwnProviders(values.providers);
-      setProviderList(values.providerList);
+    /** Apply a committed import or a full reset to the live settings. */
+    reset(values: Partial<typeof initial>) {
+      if (values.settings) setSettings(values.settings);
+      if (values.providers) setOwnProviders(values.providers);
+      if (values.providerList !== undefined) setProviderList(values.providerList);
     },
   };
 }

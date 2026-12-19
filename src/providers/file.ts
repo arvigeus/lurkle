@@ -1,6 +1,4 @@
-// The provider file format, `lurkle.providers` version 1. Export writes it; Import
-// and provider lists read it, or a bare array of providers. docs/providers.md
-// describes it for people who write lists by hand.
+// Hosted lists and backups use the same human-readable provider entries.
 import * as v from "valibot";
 import { ServiceError } from "../lib/http";
 import {
@@ -20,7 +18,7 @@ const byLabel = <K extends string>(keys: readonly K[], labels: Record<K, string>
 const spaceByLabel = byLabel(PROVIDER_SPACES, PROVIDER_SPACE_LABEL);
 const modeByLabel = byLabel(["link", "stream"], MODE_LABEL);
 
-const Entry = v.object({
+export const ProviderEntry = v.object({
   space: v.pipe(
     v.picklist([...spaceByLabel.keys()]),
     v.transform((label) => spaceByLabel.get(label) ?? "movies"),
@@ -33,7 +31,14 @@ const Entry = v.object({
   url: v.pipe(v.string(), v.trim(), v.check(isValidTemplate)),
 });
 
+export const backupHeader = { format: "lurkle.backup", version: 2 } as const;
+
 const ProviderFile = v.union([
+  v.object({
+    format: v.literal(backupHeader.format),
+    version: v.literal(backupHeader.version),
+    providers: v.array(v.unknown()),
+  }),
   v.array(v.unknown()),
   v.object({
     format: v.optional(v.literal(FORMAT)),
@@ -57,7 +62,7 @@ export function readProviders(text: string): Provider[] {
   const rows = Array.isArray(file.output) ? file.output : file.output.providers;
   if (!rows.length) throw new ServiceError("The file has no providers.");
   return rows.map((row, index) => {
-    const entry = v.safeParse(Entry, row);
+    const entry = v.safeParse(ProviderEntry, row);
     if (!entry.success)
       throw new ServiceError(
         `Provider ${index + 1} needs a known space and mode, a name and an HTTPS URL template.`,
@@ -66,22 +71,11 @@ export function readProviders(text: string): Provider[] {
   });
 }
 
-/** The file Export writes. */
-export function encodeProviders(providers: readonly Provider[]): string {
-  return (
-    JSON.stringify(
-      {
-        format: FORMAT,
-        version: VERSION,
-        providers: providers.map((p) => ({
-          space: PROVIDER_SPACE_LABEL[p.space],
-          name: p.name,
-          mode: MODE_LABEL[p.mode],
-          url: p.url,
-        })),
-      },
-      null,
-      2,
-    ) + "\n"
-  );
+export function providerEntry(p: Provider) {
+  return {
+    space: PROVIDER_SPACE_LABEL[p.space],
+    name: p.name,
+    mode: MODE_LABEL[p.mode],
+    url: p.url,
+  };
 }

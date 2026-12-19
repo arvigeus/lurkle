@@ -1,43 +1,60 @@
-// Providers have a separate export. Device preferences stay in the browser.
 import * as v from "valibot";
 import { ServiceError } from "../lib/http";
 import { secure } from "../lib/url";
+import { backupHeader, ProviderEntry, providerEntry } from "../providers/file";
+import { combineProviders } from "../providers/provider";
 import * as schema from "../schemas";
 import type { Stored } from "../storage";
 
-const FORMAT = "lurkle.backup";
-const VERSION = 1;
 const MAX_SIZE = 20_000_000;
 
+export const SECTION_LABEL = {
+  keys: "API keys",
+  playlist: "Music playlist",
+  providers: "Playback providers",
+  providerListUrl: "Provider list URL",
+  favorites: "Favorites",
+  links: "Title links",
+} as const;
+export type BackupSection = keyof typeof SECTION_LABEL;
+export const SECTIONS = Object.keys(SECTION_LABEL) as BackupSection[];
+
 const Backup = v.object({
-  format: v.literal(FORMAT),
-  version: v.literal(VERSION),
+  format: v.literal(backupHeader.format),
+  version: v.literal(backupHeader.version),
   keys: v.optional(schema.Keys),
-  playlist: v.string(),
+  playlist: v.optional(v.string()),
+  providers: v.optional(v.array(ProviderEntry)),
   providerListUrl: v.optional(
-    v.pipe(
-      v.string(),
-      v.check((url) => !!secure(url)),
+    v.nullable(
+      v.pipe(
+        v.string(),
+        v.check((url) => !!secure(url)),
+      ),
     ),
   ),
-  favorites: v.array(schema.Favorite),
-  links: v.array(schema.TitleLink),
+  favorites: v.optional(v.array(schema.Favorite)),
+  links: v.optional(v.array(schema.TitleLink)),
 });
 
-type Library = Pick<Stored, "settings" | "providerList" | "favorites" | "links">;
+type Library = Pick<Stored, "settings" | "providers" | "providerList" | "favorites" | "links">;
 
-export function encodeBackup(data: Library): string {
+export function encodeBackup(data: Library, sections: readonly BackupSection[] = SECTIONS): string {
+  if (!sections.length) throw new ServiceError("Choose at least one section.");
+  const values = {
+    keys: data.settings.keys,
+    playlist: data.settings.playlist,
+    providers: data.providers.map(providerEntry),
+    providerListUrl: data.providerList?.url ?? null,
+    favorites: data.favorites,
+    links: data.links,
+  };
   return (
     JSON.stringify(
       {
-        format: FORMAT,
-        version: VERSION,
+        ...backupHeader,
         exported: new Date().toISOString(),
-        keys: data.settings.keys,
-        playlist: data.settings.playlist,
-        providerListUrl: data.providerList?.url,
-        favorites: data.favorites,
-        links: data.links,
+        ...Object.fromEntries(sections.map((key) => [key, values[key]])),
       },
       null,
       2,
@@ -45,11 +62,8 @@ export function encodeBackup(data: Library): string {
   );
 }
 
-/**
- * Read a backup. A backup without keys keeps the keys already saved here.
- * Throws an error that says what is wrong.
- */
-export function readBackup(text: string, current: Library): Library {
+/** Only write included sections. Empty values clear a section, omission preserves it. */
+export function readBackup(text: string, current: Pick<Library, "settings" | "providerList">) {
   if (text.length > MAX_SIZE) throw new ServiceError("The backup is larger than 20 MB.");
   let data: unknown;
   try {
@@ -58,28 +72,22 @@ export function readBackup(text: string, current: Library): Library {
     throw new ServiceError("This isn’t a JSON file.");
   }
   const parsed = v.safeParse(Backup, data);
-  if (!parsed.success) {
-    const format =
-      typeof data === "object" && data !== null && "format" in data ? data.format : undefined;
-    throw new ServiceError(
-      format === FORMAT
-        ? "This backup is damaged or from another version of Lurkle."
-        : "This isn’t a Lurkle backup. Provider files go under Providers → Import.",
-    );
-  }
-  const { keys, playlist, providerListUrl, favorites, links } = parsed.output;
-  return {
-    settings: {
+  if (!parsed.success)
+    throw new ServiceError("This backup is damaged or from another version of Lurkle.");
+  const sections = SECTIONS.filter((key) => parsed.output[key] !== undefined);
+  if (!sections.length) throw new ServiceError("The backup contains no recognized sections.");
+  const { keys, playlist, providers, providerListUrl: url, favorites, links } = parsed.output;
+  const changes: { -readonly [K in keyof Library]?: Library[K] } = {};
+  if (keys !== undefined || playlist !== undefined)
+    changes.settings = {
       ...current.settings,
-      playlist,
-      keys: keys && Object.keys(keys).length ? keys : current.settings.keys,
-    },
-    // Keep the local cache for an unchanged subscription. A new one starts stale.
-    providerList:
-      providerListUrl && providerListUrl !== current.providerList?.url
-        ? { url: providerListUrl, providers: [], updated: 0, checked: 0 }
-        : current.providerList,
-    favorites,
-    links,
-  };
+      keys: keys ?? current.settings.keys,
+      playlist: playlist ?? current.settings.playlist,
+    };
+  if (providers) changes.providers = combineProviders(providers);
+  if (url !== undefined && url !== (current.providerList?.url ?? null))
+    changes.providerList = url === null ? null : { url, providers: [], updated: 0, checked: 0 };
+  if (favorites) changes.favorites = favorites;
+  if (links) changes.links = links;
+  return { sections, changes };
 }
