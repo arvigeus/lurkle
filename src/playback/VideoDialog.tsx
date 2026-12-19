@@ -1,5 +1,7 @@
-// Direct media and sandboxed provider pages share one player slot.
+// Direct media and embedded provider pages share one player slot.
 import { createSignal, onSettled, Show, useContext } from "solid-js";
+import ShieldCheck from "@lucide/solid/icons/shield-check";
+import ShieldOff from "@lucide/solid/icons/shield-off";
 import X from "@lucide/solid/icons/x";
 import { keepScreenAwake } from "./wakeLock";
 import ExternalLink from "@lucide/solid/icons/external-link";
@@ -18,7 +20,7 @@ export default function VideoDialog() {
     <Show when={video()} keyed>
       {(current) =>
         current.embedded ? (
-          <EmbeddedPlayer name={current.name} url={current.url} />
+          <EmbeddedPlayer name={current.name} url={current.url} sandbox={current.sandbox} />
         ) : (
           <VideoWindow name={current.name} url={current.url} />
         )
@@ -82,8 +84,23 @@ function VideoWindow(props: { name: string; url: string }) {
   );
 }
 
-function EmbeddedPlayer(props: { name: string; url: string }) {
+function EmbeddedPlayer(props: { name: string; url: string; sandbox: boolean }) {
   const app = useContext(AppContext);
+  const origin = new URL(props.url).origin;
+  const sameOrigin = origin === location.origin;
+  // The shield overrides the provider setting only for this playback.
+  const [sandboxed, setSandboxed] = createSignal(sameOrigin || props.sandbox);
+  const action = () => (sandboxed() ? "Reload without sandbox" : "Restore sandbox and reload");
+  function toggleSandbox() {
+    if (
+      sandboxed() &&
+      !confirm(
+        `Reload ${origin} without sandbox protection for this video? Only continue if you trust this site. It may open popups or navigate away from Lurkle.`,
+      )
+    )
+      return;
+    setSandboxed(!sandboxed());
+  }
   const [awake, setAwake] = createSignal(false);
   let dialog!: HTMLDialogElement;
   onSettled(() => {
@@ -113,6 +130,19 @@ function EmbeddedPlayer(props: { name: string; url: string }) {
               {new URL(props.url).hostname} · {awake() ? "Screen stays on" : "Screen may sleep"}
             </p>
           </div>
+          <Show when={!sameOrigin}>
+            <button
+              type="button"
+              class="icon-btn"
+              title={action()}
+              aria-label={action()}
+              onClick={toggleSandbox}
+            >
+              <Show when={sandboxed()} fallback={<ShieldOff size={19} class="text-accent" />}>
+                <ShieldCheck size={19} />
+              </Show>
+            </button>
+          </Show>
           <a
             class="icon-btn"
             href={props.url}
@@ -125,19 +155,26 @@ function EmbeddedPlayer(props: { name: string; url: string }) {
             <ExternalLink size={19} />
           </a>
         </header>
-        <iframe
-          class="min-h-0 w-full flex-1 border-0"
-          title={props.name}
-          sandbox={
-            new URL(props.url).origin === location.origin
-              ? "allow-scripts"
-              : "allow-scripts allow-same-origin"
-          }
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-          allowfullscreen
-          referrerpolicy="no-referrer"
-          src={props.url}
-        />
+        {/* Sandbox changes take effect on navigation. Mount a fresh frame for each choice. */}
+        <Show keyed when={sandboxed() ? "protected" : "unprotected"}>
+          {(mode) => (
+            <iframe
+              class="min-h-0 w-full flex-1 border-0"
+              title={props.name}
+              sandbox={
+                mode === "unprotected"
+                  ? undefined
+                  : sameOrigin
+                    ? "allow-scripts"
+                    : "allow-scripts allow-same-origin"
+              }
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allowfullscreen
+              referrerpolicy="no-referrer"
+              src={props.url}
+            />
+          )}
+        </Show>
       </div>
     </dialog>
   );

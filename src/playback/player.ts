@@ -21,7 +21,7 @@ export type NowPlaying =
       automatic: boolean;
     }
   | { kind: "broadcast"; item: Broadcast; stream: Stream }
-  | { kind: "video"; name: string; url: string; embedded: boolean };
+  | { kind: "video"; name: string; url: string; embedded: boolean; sandbox: boolean };
 
 export type Player = ReturnType<typeof createPlayer>;
 
@@ -108,7 +108,7 @@ export function createPlayer(
       const direct = isDirectStream(provider.mode, url);
       if (!direct && provider.mode !== "embed") return openExternal(url);
       setPlaying(false);
-      setNow({ kind: "video", name, url, embedded: !direct });
+      setNow({ kind: "video", name, url, embedded: !direct, sandbox: provider.sandbox !== false });
     },
     skip(step: 1 | -1) {
       const target = neighbour(step);

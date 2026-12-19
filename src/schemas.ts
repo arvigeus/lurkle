@@ -123,6 +123,7 @@ export const Provider = v.pipe(
     space: v.picklist(PROVIDER_SPACES),
     name: text,
     mode: v.picklist(PROVIDER_MODES),
+    sandbox: v.optional(v.boolean()),
     url: v.pipe(v.string(), v.check(isValidTemplate)),
   }),
   v.check((p) => p.mode !== "embed" || canEmbed(p.space)),

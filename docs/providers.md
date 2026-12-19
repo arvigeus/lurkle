@@ -9,18 +9,18 @@ import a file, or follow a list someone else keeps.
 
 ## A provider
 
-| Field   | Values                                                                        |
-| ------- | ----------------------------------------------------------------------------- |
-| `space` | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music` |
-| `name`  | Any text, shown in the menu                                                   |
-| `mode`  | `External link` (default) or `Direct stream`                                  |
-| `embed` | Optional boolean. Set to `true` for a movie, series or anime player page.     |
-| `url`   | An HTTPS address template                                                     |
+| Field     | Values                                                                           |
+| --------- | -------------------------------------------------------------------------------- |
+| `space`   | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music`    |
+| `name`    | Any text, shown in the menu                                                      |
+| `mode`    | `External link` (default) or `Direct stream`                                     |
+| `sandbox` | Optional boolean. Defaults to `true`. Only disable for trusted embedded players. |
+| `embed`   | Optional boolean. Set to `true` for a movie, series or anime player page.        |
+| `url`     | An HTTPS address template                                                        |
 
 - **External link** opens the address in a new tab.
-- **Embedded player** loads a movie, series or anime player page in a sandboxed
-  frame. Use a trusted provider’s HTTPS embed URL. Some sites refuse framing or
-  need popups. Use **Open in a new tab** if the player fails.
+- **Embedded player** loads a movie, series or anime player page inside Lurkle.
+  If the site blocks framing entirely, use **Open in a new tab**.
 - **Direct stream** plays the address in Lurkle's player. Addresses ending in a media
   file, such as `.m3u8`, `.mp4` or `.mp3`, play in Lurkle whatever the mode says.
 - A **Music** Direct stream provider plays every song through its address instead of
@@ -30,6 +30,13 @@ For each compatible site, add `"embed": true` alongside its URL. You can omit
 `mode` or keep `"mode": "External link"`. Omit `embed` or use `false` to open a
 page in a new tab. In Settings, choose **Embedded player** for the same effect.
 Direct streams, Books and Music do not support `"embed": true`.
+
+Embedded pages start sandboxed by default. If a trusted player rejects the sandbox,
+uncheck **Sandbox player** in Settings or add `"sandbox": false` beside `"embed": true`.
+This permits popups and navigation away from Lurkle. Subscribed lists can also set
+this flag, so only subscribe to lists you trust. The shield button changes the current
+session only. Reopening the player uses the provider setting. Same-origin frames
+always remain sandboxed.
 
 Lurkle requests a screen wake lock while a direct video plays or an embedded
 player is visible. Cross-origin players can’t reliably report pauses or endings,

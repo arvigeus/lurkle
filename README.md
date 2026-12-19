@@ -74,7 +74,8 @@ Choose how each provider opens.
 - **External link** opens the page in a new tab. This is the default.
 - **Embedded player** opens a movie, series or anime player inside Lurkle.
   Select this mode in Settings or add `"embed": true` to that provider in
-  your JSON list. If the player stays blank, use
+  your JSON list. If a trusted provider rejects sandboxing, add `"sandbox": false`
+  to that entry or uncheck **Sandbox player** in Settings. If the player stays blank, use
   the arrow in the player header to open it in a new tab.
 - **Direct stream** plays the address in Lurkle's own player. Use it for audio
   and video files or HLS streams from a server you control. Addresses ending in
@@ -189,13 +190,14 @@ A backup containing only playback providers looks like this.
 }
 ```
 
-| Field   | Value                                                                           |
-| ------- | ------------------------------------------------------------------------------- |
-| `space` | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books` or `Music` |
-| `name`  | Any label                                                                       |
-| `mode`  | `External link` (default) or `Direct stream`                                    |
-| `embed` | Optional boolean. Set to `true` for a movie, series or anime player page.       |
-| `url`   | HTTPS URL template                                                              |
+| Field     | Value                                                                            |
+| --------- | -------------------------------------------------------------------------------- |
+| `space`   | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books` or `Music`  |
+| `name`    | Any label                                                                        |
+| `mode`    | `External link` (default) or `Direct stream`                                     |
+| `sandbox` | Optional boolean. Defaults to `true`. Only disable for trusted embedded players. |
+| `embed`   | Optional boolean. Set to `true` for a movie, series or anime player page.        |
+| `url`     | HTTPS URL template                                                               |
 
 Backups can be up to 20 MB. If any section is invalid, nothing is imported.
 Check templates for private tokens before sharing. See the

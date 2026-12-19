@@ -36,6 +36,8 @@ export interface Provider {
   space: ProviderSpace;
   name: string;
   mode: ProviderMode;
+  /** Embedded pages are sandboxed unless explicitly disabled. */
+  sandbox?: boolean;
   url: string;
 }
 

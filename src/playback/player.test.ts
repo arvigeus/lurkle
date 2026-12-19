@@ -95,13 +95,21 @@ describe("player", () => {
     expect(now?.kind === "track" && now.url).toBe("https://m.example/Artist/Song%202");
   });
 
-  it("embeds a page for the selected provider", () => {
-    const p = player();
-    const url = "https://example.org/watch/123";
-    p.openProvider("Test", { space: "series", mode: "embed", name: "Site", url }, url);
-    flush();
-    expect(p.now()).toMatchObject({ kind: "video", embedded: true, url });
-  });
+  it.each([undefined, true, false])(
+    "applies the embedded provider sandbox option %s",
+    (sandbox) => {
+      const p = player();
+      const url = "https://example.org/watch/123";
+      p.openProvider("Test", { space: "series", mode: "embed", sandbox, name: "Site", url }, url);
+      flush();
+      expect(p.now()).toMatchObject({
+        kind: "video",
+        embedded: true,
+        sandbox: sandbox !== false,
+        url,
+      });
+    },
+  );
 
   it("plays one thing at a time", () => {
     const p = player();

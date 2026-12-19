@@ -32,6 +32,7 @@ export const ProviderEntry = v.pipe(
       v.transform((label) => modeByLabel.get(label) ?? "link"),
     ),
     embed: v.optional(v.boolean()),
+    sandbox: v.optional(v.boolean()),
     url: v.pipe(v.string(), v.trim(), v.check(isValidTemplate)),
   }),
   v.check((p) => !p.embed || p.mode !== "stream"),
@@ -88,7 +89,7 @@ export function providerEntry(p: Provider) {
     space: PROVIDER_SPACE_LABEL[p.space],
     name: p.name,
     mode: MODE_LABEL[p.mode === "embed" ? "link" : p.mode],
-    ...(p.mode === "embed" ? { embed: true } : {}),
+    ...(p.mode === "embed" ? { embed: true, sandbox: p.sandbox } : {}),
     url: p.url,
   };
 }

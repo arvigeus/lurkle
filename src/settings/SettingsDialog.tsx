@@ -329,6 +329,7 @@ function ProviderEditor(props: {
 
   function submit() {
     const p = { ...form(), name: form().name.trim(), url: form().url.trim() };
+    if (p.mode !== "embed") delete p.sandbox;
     if (!p.name) return setProblem("Give the provider a name.");
     if (!isValidTemplate(p.url))
       return setProblem(
@@ -356,7 +357,8 @@ function ProviderEditor(props: {
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-semibold">{p.name}</span>
                   <small class="block truncate text-muted">
-                    {PROVIDER_SPACE_LABEL[p.space]} · {MODE_LABEL[p.mode]} · {p.url}
+                    {PROVIDER_SPACE_LABEL[p.space]} · {MODE_LABEL[p.mode]}
+                    {p.mode === "embed" && p.sandbox === false ? " (sandbox off)" : ""} · {p.url}
                   </small>
                 </span>
                 <button
@@ -462,6 +464,23 @@ function ProviderEditor(props: {
               />
             </label>
           </div>
+          <Show when={form().mode === "embed"}>
+            <label class="flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                class="mt-0.5 size-4 shrink-0 accent-accent"
+                checked={form().sandbox !== false}
+                onChange={(e) => setForm({ ...form(), sandbox: e.currentTarget.checked })}
+              />
+              <span>
+                Sandbox player
+                <span class="block text-muted">
+                  Only turn this off for trusted sites. They may open popups or navigate away from
+                  Lurkle.
+                </span>
+              </span>
+            </label>
+          </Show>
           <label class={LABEL}>
             Address template
             <input

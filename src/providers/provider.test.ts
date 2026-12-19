@@ -150,6 +150,23 @@ describe("provider lists", () => {
     expect(readProviders(text)).toEqual([provider]);
     expect(() => readProviders(text.replace("Anime movies", "Books"))).toThrow(/Provider 1/);
   });
+  it("preserves explicit sandbox preferences in lists and backups", () => {
+    const entry = {
+      space: "Movies",
+      name: "Example",
+      url: "https://example.org/{title}",
+      embed: true,
+    };
+    for (const sandbox of [true, false]) {
+      const providers = readProviders(JSON.stringify([{ ...entry, sandbox }]));
+      expect(providers[0]).toMatchObject({ mode: "embed", sandbox });
+      const text = encodeBackup({ ...EMPTY, providers }, ["providers"]);
+      expect(readProviders(text)).toEqual(providers);
+    }
+    expect(() => readProviders(JSON.stringify([{ ...entry, sandbox: "false" }]))).toThrow(
+      /Provider 1/,
+    );
+  });
   it("opts in per provider, including when mode is omitted", () => {
     const entry = { space: "Series", name: "Example", url: "https://example.org/{episode}" };
     const list = readProviders(
