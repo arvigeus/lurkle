@@ -29,7 +29,7 @@ import {
 import { canInstall, install } from "../pwa/install";
 import { clearAll, EMPTY, saveAll } from "../storage";
 import { Dialog } from "../ui/Dialog";
-import { Menu, MenuItem } from "../ui/Menu";
+
 import { encodeBackup, readBackup } from "./backup";
 import { playlistId, SERVICES, type Keys } from "./services";
 
@@ -95,7 +95,7 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         <form id="settings" onSubmit={save} onInput={() => setProblem("")} class="grid pt-3">
           <Section
             title="Services"
-            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Backups include your playlist, provider list subscription, favorites, title links and optionally API keys. Export providers separately below."
+            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Backups include your playlist, provider list subscription, favorites, title links and API keys. Keep the exported file private. Export providers separately below."
             tools={<BackupButtons onRestored={close} onError={setProblem} />}
           >
             <div class="grid grid-cols-4 gap-3 max-md:grid-cols-2">
@@ -579,8 +579,8 @@ function BackupButtons(props: { onRestored: () => void; onError: (message: strin
     favorites: app.favorites.all(),
     links: app.links.all(),
   });
-  const exportBackup = (withKeys: boolean) =>
-    download("lurkle-backup.json", encodeBackup(current(), withKeys), "application/json");
+  const exportBackup = () =>
+    download("lurkle-backup.json", encodeBackup(current()), "application/json");
   async function restore(file: File | undefined) {
     if (!file) return;
     try {
@@ -633,23 +633,14 @@ function BackupButtons(props: { onRestored: () => void; onError: (message: strin
         <Download size={15} />
         Import
       </button>
-      <Menu
+      <button
+        type="button"
         class={SEGMENT}
-        title="Back up playlist, provider list subscription, favorites, title links and optional API keys"
-        label={
-          <>
-            <Upload size={15} />
-            Export
-          </>
-        }
+        title="Export backup including API keys"
+        onClick={exportBackup}
       >
-        <MenuItem onClick={() => exportBackup(false)} note="Keys stay in this browser.">
-          Backup without API keys
-        </MenuItem>
-        <MenuItem onClick={() => exportBackup(true)} note="Anyone with the file can use them.">
-          Backup with API keys
-        </MenuItem>
-      </Menu>
+        <Upload size={15} /> Export
+      </button>
       <input
         ref={fileInput}
         type="file"

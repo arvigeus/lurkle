@@ -9,12 +9,12 @@ import a file, or follow a list someone else keeps.
 
 ## A provider
 
-| Field   | Values                                        |
-| ------- | --------------------------------------------- |
-| `space` | `Movies`, `Series`, `Anime`, `Books`, `Music` |
-| `name`  | Any text, shown in the menu                   |
-| `mode`  | `External link` (default) or `Direct stream`  |
-| `url`   | An HTTPS address template                     |
+| Field   | Values                                                                        |
+| ------- | ----------------------------------------------------------------------------- |
+| `space` | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music` |
+| `name`  | Any text, shown in the menu                                                   |
+| `mode`  | `External link` (default) or `Direct stream`                                  |
+| `url`   | An HTTPS address template                                                     |
 
 - **External link** opens the address in a new tab.
 - **Direct stream** plays the address in Lurkle's player. Addresses ending in a media
@@ -22,7 +22,8 @@ import a file, or follow a list someone else keeps.
 - A **Music** Direct stream provider plays every song through its address instead of
   YouTube.
 
-Anime titles use Anime providers, not Movies or Series.
+Use `Anime movies` and `Anime series` for different URL formats. Shared `Anime` entries
+apply to both. For films, `{episode}` resolves to 1 for hosts that treat a film as a single episode.
 
 ## Placeholders
 
@@ -52,8 +53,9 @@ Values are URL-encoded except for validated Standard Ebooks paths such as
 underscores and hyphens, and the path needs at least two segments.
 
 A title without a value that the template needs shows the
-provider greyed out, with the reason. For `{season}` and `{episode}`, choose an episode
-first in the Episodes tab.
+provider greyed out, with the reason. For series, Watch online lists providers. The check mark
+shows which provider will open when you select an episode. Each visit starts with the first
+available provider.
 
 Example: `https://www.themoviedb.org/{kind:movie|tv}/{tmdbId}` opens
 `https://www.themoviedb.org/movie/603` for The Matrix.

@@ -37,7 +37,7 @@ function parseCollection(value: string): { type: MusicCollectionType; id: string
   const type = match[1] === "artists" ? "artists" : match[1] === "albums" ? "albums" : "playlists";
   return { type, id: match[2] };
 }
-const isMusicType = (value: string): value is MusicType => value in MUSIC_TYPES;
+const isMusicType = (value: string): value is MusicType => Object.hasOwn(MUSIC_TYPES, value);
 
 export default function MusicSpace() {
   const app = useContext(AppContext);
@@ -52,12 +52,8 @@ export default function MusicSpace() {
   // The chart's country, and where songs must be available. The saved region until one is chosen.
   const region = () => regionCode(param(search, "country")) || app.settings.settings().region;
   const fields = (): Field[] => {
-    const open = collection();
-    if (open?.type === "artists")
-      return [select("type", "Show", [{ value: "albums", label: "Albums" }], "Songs")];
-    if (open) return [];
+    if (collection()) return [];
     return [
-      select("type", "Show", fromRecord(MUSIC_TYPES), "Songs"),
       select("genre", "Genre or mood", async (signal) => {
         const rows = await musicGenres(region(), signal);
         // YouTube lists moods first; genres are what people look for here.
@@ -67,18 +63,22 @@ export default function MusicSpace() {
       }),
     ];
   };
-  const filters = createMemo(
-    () => cleanFilters({ type: param(search, "type"), genre: param(search, "genre") }, fields()),
-    {
-      equals: sameJson,
-    },
-  );
+  const filters = createMemo(() => cleanFilters({ genre: param(search, "genre") }, fields()), {
+    equals: sameJson,
+  });
+  const chosenType = () => {
+    const type = param(search, "type");
+    return isMusicType(type) ? type : "songs";
+  };
   const selection = createMemo<MusicSelection>(
     () => {
-      const type = filters().type ?? "songs";
+      const type = chosenType();
       return {
         query: param(search, "q"),
-        type: isMusicType(type) ? type : "songs",
+        type:
+          param(search, "q") || param(search, "genre") || collection()?.type === "artists"
+            ? type
+            : "songs",
         // Genre IDs come from YouTube; the filter dialog offers them.
         genre: param(search, "genre"),
         collection: collection(),
@@ -111,6 +111,27 @@ export default function MusicSpace() {
     else setSearch({ collection: undefined, name: undefined, q: undefined, type: undefined });
   }
 
+  const typePicker = () => (
+    <select
+      aria-label="Show"
+      class="h-11 min-w-0 max-w-[29vw] rounded-control bg-transparent px-1 hover:bg-white/5 [&_option]:bg-panel"
+      onChange={(e) =>
+        setSearch({ type: e.currentTarget.value === "songs" ? undefined : e.currentTarget.value })
+      }
+    >
+      <For
+        each={fromRecord(MUSIC_TYPES).filter((o) =>
+          collection() ? ["songs", "albums"].includes(o.value) : true,
+        )}
+      >
+        {(o) => (
+          <option value={o.value} selected={o.value === chosenType()}>
+            {o.label}
+          </option>
+        )}
+      </For>
+    </select>
+  );
   return (
     <div class="absolute inset-0 flex flex-col">
       <Toolbar
@@ -129,21 +150,40 @@ export default function MusicSpace() {
             ? "Filter this list"
             : favorites()
               ? "Search favorites"
-              : "Search " + MUSIC_TYPES[selection().type].toLowerCase()
+              : "Search " + MUSIC_TYPES[chosenType()].toLowerCase()
         }
         query={selection().query}
         onQuery={(q) => setSearch({ q: q || undefined }, { replace: true })}
         favorites={favorites()}
         onFavorites={() => setSearch({ view: favorites() ? undefined : "favorites", q: undefined })}
         tools={
-          <Show when={!favorites()}>
-            <CountryPicker
-              value={region()}
-              label="Chart country"
-              onChange={(country) => setSearch({ country, genre: undefined })}
-            />
+          <Show
+            when={
+              !favorites() &&
+              (collection()?.type === "artists" || (!collection() && selection().genre))
+            }
+            fallback={
+              <Show when={!favorites() && !collection() && !request().playlist}>
+                <CountryPicker
+                  value={region()}
+                  label="Chart country"
+                  onChange={(country) => setSearch({ country, genre: undefined })}
+                />
+              </Show>
+            }
+          >
+            {typePicker()}
           </Show>
         }
+        searchTools={
+          <Show when={!favorites() && (!collection() || collection()?.type === "artists")}>
+            {typePicker()}
+          </Show>
+        }
+        onCloseSearch={() => {
+          if (!collection() && !selection().genre)
+            setSearch({ q: undefined, type: undefined }, { replace: true });
+        }}
         filtersActive={Object.keys(filters()).length > 0}
         onFilters={favorites() || !fields().length ? undefined : () => setFiltering(true)}
       />
@@ -167,7 +207,7 @@ export default function MusicSpace() {
         <FilterDialog
           fields={fields()}
           values={filters()}
-          onApply={(values) => setSearch({ type: undefined, genre: undefined, ...values })}
+          onApply={(values) => setSearch({ genre: undefined, ...values })}
           onClose={() => setFiltering(false)}
         />
       </Show>

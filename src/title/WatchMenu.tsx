@@ -1,5 +1,6 @@
 // "Watch" or "Read": the person's providers and links for one title, in one menu.
 import { createMemo, createSignal, For, Show, useContext } from "solid-js";
+import Check from "@lucide/solid/icons/check";
 import Glasses from "@lucide/solid/icons/glasses";
 import Play from "@lucide/solid/icons/play";
 import Trash from "@lucide/solid/icons/trash";
@@ -13,80 +14,40 @@ import {
   isHlsUrl,
   playsInLurkle,
   readingProviders,
+  sameProvider,
+  PROVIDER_SPACE_LABEL,
   resolveTemplate,
   type Provider,
-  type ProviderSpace,
   type TemplateValues,
 } from "../providers/provider";
 import { Dialog } from "../ui/Dialog";
 import { MenuItem, SplitMenu } from "../ui/Menu";
 
-export interface Episode {
-  season?: number;
-  episode?: number;
-}
-
-export function providerSpaceOf(item: Title | Book): ProviderSpace {
-  if (item.kind === "book") return "books";
-  return item.ref.source === "anime" ? "anime" : item.space;
-}
-
-export function templateValues(
-  item: Title | Book,
-  ids: Partial<TemplateValues>,
-  at: Episode,
-): TemplateValues {
-  if (item.kind === "book")
-    return {
-      title: item.name,
-      id: item.id,
-      series: false,
-      isbn: item.isbn,
-      archiveId: item.archiveId,
-      gutenbergId: item.gutenbergId ?? ids.gutenbergId,
-      standardEbooksId: item.standardEbooksId ?? ids.standardEbooksId,
-      artist: item.author,
-    };
-  return {
-    title: item.name,
-    id: item.ref.id,
-    series: item.space === "series",
-    imdbId: ids.imdbId ?? item.imdbId,
-    tmdbId: ids.tmdbId ?? item.tmdbId,
-    malId: item.malId,
-    anilistId: ids.anilistId ?? item.anilistId,
-    season: at.season,
-    episode: at.episode,
-  };
-}
-
+import { matchesSpace, providerSpaceOf, templateValues } from "../providers/title";
 type Choice = { provider: Provider; url: string } | { provider: Provider; problem: string };
 
 export function WatchMenu(props: {
   item: Title | Book;
   ids: Partial<TemplateValues>;
-  at: Episode;
+  selected?: Provider;
+  onSelect?: (provider: Provider) => void;
 }) {
   const app = useContext(AppContext);
   const [adding, setAdding] = createSignal(false);
   const space = () => providerSpaceOf(props.item);
   const choices = createMemo<Choice[]>(() => {
-    const values = templateValues(props.item, props.ids, props.at);
-    const configured = app.settings.providers().filter((p) => p.space === space());
+    const values = templateValues(
+      props.item,
+      props.ids,
+      props.item.space === "series" ? { season: 1, episode: 1 } : {},
+    );
+    const configured = app.settings.providers().filter((p) => matchesSpace(p, space()));
     const providers = space() === "books" ? readingProviders(configured, values) : configured;
     return providers.map((provider) => {
       try {
         return { provider, url: resolveTemplate(provider.url, values) };
       } catch (error) {
-        const needsEpisode =
-          values.series && (values.season === undefined || values.episode === undefined);
-        return {
-          provider,
-          problem:
-            needsEpisode && /\{(?:season|episode)\}/.test(provider.url)
-              ? "Choose an episode first"
-              : describeError(error, "Can’t build this address."),
-        };
+        return { provider, problem: describeError(error, "Can’t build this address.") };
       }
     });
   });
@@ -100,6 +61,7 @@ export function WatchMenu(props: {
 
   const primary = createMemo(() => {
     const item = props.item;
+    if (item.space === "series") return;
     if (item.kind === "book" && item.reader) {
       const url = item.reader;
       return { name: "Internet Archive", run: () => openExternal(url) };
@@ -154,16 +116,27 @@ export function WatchMenu(props: {
                     ? "Plays here"
                     : undefined
               }
-              onClick={() => "url" in choice && open(props.item.name, choice.provider, choice.url)}
+              onClick={() => {
+                if ("url" in choice) {
+                  if (props.onSelect) props.onSelect(choice.provider);
+                  else open(props.item.name, choice.provider, choice.url);
+                }
+              }}
             >
-              {choice.provider.name}
+              <span class="flex items-center justify-between gap-2">
+                <span class="truncate">{choice.provider.name}</span>
+                <Show when={props.selected && sameProvider(props.selected, choice.provider)}>
+                  <Check aria-label="Selected" class="shrink-0 text-accent" size={16} />
+                </Show>
+              </span>
             </MenuItem>
           )}
         </For>
         <For each={links()}>{(link) => <LinkItem link={link} />}</For>
         <Show when={!choices().length && !links().length && !scan()}>
           <p class="px-3 py-2 text-sm text-muted">
-            No {space()} providers yet. Providers are address templates that say where titles play.
+            No {PROVIDER_SPACE_LABEL[space()]} providers yet. Providers are address templates that
+            say where titles play.
           </p>
         </Show>
         <div class="my-1 border-t border-line" />

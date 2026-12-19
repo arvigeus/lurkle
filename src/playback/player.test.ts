@@ -107,3 +107,27 @@ describe("player", () => {
     expect(p.now()).toBeUndefined();
   });
 });
+
+it("shuffles without duplicates, retraces steps and repeats the queue", () => {
+  const p = createRoot(() =>
+    createPlayer(
+      () => [],
+      () => ({ shuffle: true, repeat: true }),
+    ),
+  );
+  p.playTrack(queue[4], () => queue);
+  flush();
+  const names = new Set();
+  for (let i = 0; i < queue.length; i++) {
+    names.add(playingName(p));
+    p.trackEnded();
+    flush();
+  }
+  expect(names.size).toBe(queue.length);
+  expect(playingName(p)).toBe("Song 4");
+  p.skip(1);
+  flush();
+  p.skip(-1);
+  flush();
+  expect(playingName(p)).toBe("Song 4");
+});

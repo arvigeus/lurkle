@@ -20,7 +20,7 @@ export function createApp(data: Stored) {
   const favorites = createFavorites(data.favorites);
   const links = createLinks(data.links);
   const notices = createNotices();
-  const player = createPlayer(settings.providers);
+  const player = createPlayer(settings.providers, settings.settings);
   const [remembered, setRemembered] = createSignal(data.remembered);
   // Effects call remember(); a plain copy keeps their callbacks free of reactive reads.
   let rememberedNow = data.remembered;

@@ -128,6 +128,8 @@ interface TmdbPerson {
   name: string;
   character?: string;
   job?: string;
+  roles?: { character: string }[];
+  jobs?: { job: string }[];
   profile_path?: string | null;
 }
 
@@ -138,6 +140,7 @@ interface TmdbDetails extends TmdbTitle {
   genres?: { name: string }[];
   production_countries?: { iso_3166_1: string }[];
   created_by?: TmdbPerson[];
+  aggregate_credits?: TmdbDetails["credits"];
   credits?: { cast?: TmdbPerson[]; crew?: TmdbPerson[] };
   images?: {
     logos?: { file_path: string; iso_639_1: string | null }[];
@@ -153,7 +156,7 @@ interface TmdbDetails extends TmdbTitle {
 
 const person = (p: TmdbPerson): Person => ({
   name: p.name,
-  role: p.character || undefined,
+  role: p.character ? "as " + p.character : p.job || undefined,
   art: image(p.profile_path, "w185"),
   tmdbPerson: p.id,
 });
@@ -172,11 +175,16 @@ export async function tmdbDetails(
     kindOf(space) +
       "/" +
       id +
-      "?append_to_response=credits,images,external_ids,videos,recommendations,watch/providers&include_image_language=en,null",
+      "?append_to_response=" +
+      (space === "series" ? "aggregate_credits" : "credits") +
+      ",images,external_ids,videos,recommendations,watch/providers&include_image_language=en,null",
     token,
     signal,
   );
-  const crew = x.credits?.crew ?? [];
+  const credits = x.aggregate_credits ?? x.credits;
+  const crew = (credits?.crew ?? []).flatMap((p) =>
+    p.jobs?.length ? p.jobs.map(({ job }) => ({ ...p, job })) : [p],
+  );
   const logo = x.images?.logos?.find((l) => l.iso_639_1 === "en") ?? x.images?.logos?.[0];
   return {
     overview: x.overview || undefined,
@@ -190,7 +198,17 @@ export async function tmdbDetails(
     countries: x.production_countries?.map((c) => c.iso_3166_1),
     rating: x.vote_average,
     votes: x.vote_count,
-    cast: (x.credits?.cast ?? []).slice(0, 50).map(person),
+    cast: (credits?.cast ?? []).map((p) =>
+      person({
+        ...p,
+        character:
+          p.roles
+            ?.map((r) => r.character)
+            .filter(Boolean)
+            .join(" / ") || p.character,
+      }),
+    ),
+    crew: crew.map(person),
     directors: distinct(crew.filter((p) => p.job === "Director").map(person)),
     writers: distinct(crew.filter((p) => p.job === "Screenplay" || p.job === "Writer").map(person)),
     creators: x.created_by?.map(person),
@@ -237,22 +255,29 @@ export async function tmdbCollection(id: number, token: string, signal: AbortSig
   return x.parts.map((part) => tmdbTitle(part, "movies"));
 }
 
+type Credit = TmdbTitle & { job?: string; character?: string };
+export function filmography(cast: Credit[], crew: Credit[]) {
+  const date = (x: Credit) => x.release_date || x.first_air_date || "";
+  return [...cast.map((x) => ({ ...x, job: "Actor" })), ...crew]
+    .filter((x) => (x.media_type === "movie" || x.media_type === "tv") && !x.adult)
+    .sort((a, b) => date(b).localeCompare(date(a)))
+    .map((x) => ({
+      title: tmdbTitle(x, x.media_type === "tv" ? "series" : "movies"),
+      job: x.job || "Crew",
+      character: x.character,
+    }));
+}
+
 export async function tmdbPerson(id: number, token: string, signal: AbortSignal) {
   const data = await tmdb<{
     name: string;
     biography?: string;
-    combined_credits: { cast: TmdbTitle[] };
+    combined_credits: { cast: Credit[]; crew?: Credit[] };
   }>("person/" + id + "?append_to_response=combined_credits", token, signal);
   return {
     name: data.name,
     biography: data.biography || undefined,
-    credits: data.combined_credits.cast
-      .filter(
-        (x) => (x.media_type === "movie" || x.media_type === "tv") && x.poster_path && !x.adult,
-      )
-      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
-      .slice(0, 36)
-      .map((x) => tmdbTitle(x, x.media_type === "tv" ? "series" : "movies")),
+    credits: filmography(data.combined_credits.cast, data.combined_credits.crew ?? []),
   };
 }
 

@@ -55,6 +55,30 @@
       "name": "WorldCat",
       "mode": "External link",
       "url": "https://search.worldcat.org/search?q={title}"
+    },
+    {
+      "space": "Anime movies",
+      "name": "Film by MAL ID",
+      "mode": "External link",
+      "url": "https://example.org/films/{malId}"
+    },
+    {
+      "space": "Anime series",
+      "name": "Episode by AniList ID",
+      "mode": "External link",
+      "url": "https://example.org/anime/{anilistId}/{episode}"
+    },
+    {
+      "space": "Series",
+      "name": "Season and episode stream",
+      "mode": "Direct stream",
+      "url": "https://example.org/series/{tmdbId}/{season}/{episode}.m3u8"
+    },
+    {
+      "space": "Music",
+      "name": "Song lookup",
+      "mode": "External link",
+      "url": "https://example.org/search?artist={artist}&song={title}"
     }
   ]
 }

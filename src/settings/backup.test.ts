@@ -1,3 +1,4 @@
+import example from "../../docs/example-backup.json?raw";
 import { describe, expect, it } from "vite-plus/test";
 import { EMPTY, type Stored } from "../storage";
 import { encodeBackup, readBackup } from "./backup";
@@ -25,14 +26,8 @@ const data: Stored = {
 };
 
 describe("backup", () => {
-  it("leaves keys out unless asked", () => {
-    const text = encodeBackup(data, false);
-    expect(JSON.parse(text)).not.toHaveProperty("keys");
-    expect(encodeBackup(data, true)).toContain("secret-token");
-  });
-
-  it("exports only the library, playlist and optional keys alongside file metadata", () => {
-    expect(JSON.parse(encodeBackup(data, true))).toEqual({
+  it("includes service keys with the library", () => {
+    expect(JSON.parse(encodeBackup(data))).toEqual({
       format: "lurkle.backup",
       version: 1,
       exported: expect.any(String),
@@ -44,7 +39,7 @@ describe("backup", () => {
   });
 
   it("ignores providers and device preferences even if supplied", () => {
-    const file = JSON.parse(encodeBackup(data, true));
+    const file = JSON.parse(encodeBackup(data));
     const here = { ...EMPTY, settings: { ...EMPTY.settings, region: "FR", videoVisible: false } };
     const restored = readBackup(
       JSON.stringify({
@@ -72,7 +67,7 @@ describe("backup", () => {
       checked: 456,
     };
     const here = { ...data, providerList };
-    const text = encodeBackup(here, false);
+    const text = encodeBackup(here);
     expect(JSON.parse(text).providerListUrl).toBe(providerList.url);
     expect(text).not.toContain("a.example");
     expect(readBackup(text, EMPTY).providerList).toEqual({
@@ -82,18 +77,18 @@ describe("backup", () => {
       checked: 0,
     });
     expect(readBackup(text, here).providerList).toBe(providerList);
-    expect(readBackup(encodeBackup(EMPTY, true), here).providerList).toBe(providerList);
+    expect(readBackup(encodeBackup(EMPTY), here).providerList).toBe(providerList);
   });
 
   it("rejects unsafe subscription URLs", () => {
-    const file = JSON.parse(encodeBackup(data, true));
+    const file = JSON.parse(encodeBackup(data));
     file.providerListUrl = "http://example.org/list";
     expect(() => readBackup(JSON.stringify(file), EMPTY)).toThrow(/damaged/);
   });
 
   it("keeps saved keys when none are included", () => {
     const here = { ...EMPTY, settings: { ...EMPTY.settings, keys: { omdb: "mine" } } };
-    expect(readBackup(encodeBackup(data, false), here).settings.keys).toEqual(here.settings.keys);
+    expect(readBackup(encodeBackup(EMPTY), here).settings.keys).toEqual(here.settings.keys);
   });
 
   it("tells a provider file from a backup", () => {
@@ -101,16 +96,22 @@ describe("backup", () => {
   });
 
   it("refuses a damaged backup", () => {
-    const damaged = JSON.parse(encodeBackup(data, false));
+    const damaged = JSON.parse(encodeBackup(data));
     damaged.links[0].url = "http://insecure.example/";
     expect(() => readBackup(JSON.stringify(damaged), EMPTY)).toThrow(/damaged/);
   });
 
   it("refuses favorites with unsafe addresses", () => {
-    const damaged = JSON.parse(encodeBackup(data, false));
+    const damaged = JSON.parse(encodeBackup(data));
     damaged.favorites = [
       { kind: "book", space: "books", id: "x", name: "X", art: "javascript:alert(1)" },
     ];
     expect(() => readBackup(JSON.stringify(damaged), EMPTY)).toThrow(/damaged/);
   });
+});
+
+it("reads the documented backup", () => {
+  const library = readBackup(example, EMPTY);
+  expect(library.links).toHaveLength(1);
+  expect(library.favorites).toHaveLength(1);
 });

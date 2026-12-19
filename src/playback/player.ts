@@ -24,22 +24,46 @@ export type NowPlaying =
 
 export type Player = ReturnType<typeof createPlayer>;
 
-export function createPlayer(providers: () => readonly Provider[]) {
+export function createPlayer(
+  providers: () => readonly Provider[],
+  modes: () => { shuffle: boolean; repeat: boolean } = () => ({ shuffle: false, repeat: false }),
+) {
   const [now, setNow] = createSignal<NowPlaying>();
   /** Whether media is audibly playing, as the bar reports it. */
   const [playing, setPlaying] = createSignal(false);
   let skipped = 0;
 
+  // Keep the shuffled order stable for Previous and append newly loaded songs.
+  let order: string[] = [];
   const queuePosition = createMemo(() => {
     const current = now();
     if (current?.kind !== "track") return;
     const key = itemKey(current.track);
-    const queue = current.queue();
+    let queue = current.queue();
+    if (modes().shuffle) {
+      const remaining = new Map(queue.map((t) => [itemKey(t), t]));
+      const known = order.flatMap((k) => {
+        const t = remaining.get(k);
+        remaining.delete(k);
+        return t ? [t] : [];
+      });
+      if (!known.length && remaining.delete(key)) known.push(current.track);
+      const added = [...remaining.values()];
+      for (let i = added.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [added[i], added[j]] = [added[j], added[i]];
+      }
+      queue = [...known, ...added];
+      order = queue.map(itemKey);
+    } else order = [];
     return { queue, index: queue.findIndex((track) => itemKey(track) === key) };
   });
   const neighbour = (step: number) => {
     const position = queuePosition();
-    return position && position.index >= 0 ? position.queue[position.index + step] : undefined;
+    if (!position || position.index < 0) return;
+    const { queue, index } = position;
+    const target = index + step;
+    return queue[modes().repeat ? (target + queue.length) % queue.length : target];
   };
 
   function playTrack(track: Track, queue: () => readonly Track[], automatic = false) {
@@ -71,7 +95,10 @@ export function createPlayer(providers: () => readonly Provider[]) {
     hasNext: () => !!neighbour(1),
 
     /** Throws a ServiceError when the Music provider can't build an address. */
-    playTrack: (track: Track, queue: () => readonly Track[]) => playTrack(track, queue),
+    playTrack: (track: Track, queue: () => readonly Track[]) => {
+      order = [];
+      playTrack(track, queue);
+    },
     playBroadcast(item: Broadcast, stream: Stream) {
       setPlaying(false);
       setNow({ kind: "broadcast", item, stream });

@@ -36,6 +36,8 @@ export interface Settings {
   playlist: string;
   /** Whether the YouTube video shows while music plays. */
   videoVisible: boolean;
+  shuffle: boolean;
+  repeat: boolean;
 }
 
 /** YouTube's rules for embeds ask for a visible player, so the video shows until hidden. */
@@ -44,6 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   region: browserRegion(),
   playlist: "",
   videoVisible: true,
+  shuffle: false,
+  repeat: false,
 };
 
 const PLAYLIST_ID = /^(?:VL)?((?:PL|RDCLAK5uy_|OLAK5uy_)[\w-]{8,60})$/;

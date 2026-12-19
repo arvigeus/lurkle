@@ -27,6 +27,7 @@ export interface Person {
   art?: string;
   /** TMDB person, whose credits can be listed. */
   tmdbPerson?: number;
+  anilistStaff?: number;
   link?: string;
 }
 
@@ -65,7 +66,9 @@ export interface TitleDetails {
   anilistId?: number;
   malScore?: number;
   imdbRating?: string;
+  moreCredits?: boolean;
   cast?: Person[];
+  crew?: Person[];
   directors?: Person[];
   writers?: Person[];
   creators?: Person[];

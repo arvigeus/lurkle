@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { matchesSpace, providerSpaceOf, templateValues } from "./title";
+import example from "../../docs/example-providers.json?raw";
 import { ServiceError } from "../lib/http";
 import { encodeProviders, readProviders } from "./file";
 import {
@@ -193,4 +195,27 @@ describe("readingProviders", () => {
       "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
     ]);
   });
+});
+
+it("matches shared and specific anime providers and fills movie episode one", () => {
+  const providers = readProviders(example);
+  const movie = {
+    kind: "title",
+    space: "movies",
+    name: "Example",
+    ref: { source: "anime", id: 42 },
+  } as const;
+  const series = { ...movie, space: "series" } as const;
+  for (const item of [movie, series]) {
+    const applicable = providers.filter((p) => matchesSpace(p, providerSpaceOf(item)));
+    expect(new Set(applicable.map((p) => p.space))).toEqual(
+      new Set(["anime", item === movie ? "animeMovies" : "animeSeries"]),
+    );
+    expect(
+      resolveTemplate(
+        "https://example.org/{malId}/{episode}",
+        templateValues(item, {}, { episode: 7 }),
+      ),
+    ).toBe("https://example.org/42/" + (item === movie ? 1 : 7));
+  }
 });

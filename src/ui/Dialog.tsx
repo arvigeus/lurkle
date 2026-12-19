@@ -8,6 +8,7 @@ import X from "@lucide/solid/icons/x";
  */
 export function Dialog(props: {
   title: string;
+  leading?: JSX.Element;
   onClose: () => void;
   children: JSX.Element;
   /** Its width, in place of the default. */
@@ -29,7 +30,10 @@ export function Dialog(props: {
     >
       <div class="flex max-h-[inherit] flex-col">
         <div class="flex items-center justify-between gap-3 px-6 pt-5 max-sm:px-4">
-          <h2 class="text-xl font-bold tracking-tight">{props.title}</h2>
+          {props.leading}
+          <h2 class="min-w-0 flex-1 text-xl font-bold tracking-tight wrap-anywhere">
+            {props.title}
+          </h2>
           <button
             type="button"
             class="icon-btn -mr-2.5"

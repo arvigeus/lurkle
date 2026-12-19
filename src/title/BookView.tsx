@@ -36,7 +36,7 @@ export default function BookView(props: { book: Book }) {
             {joinInfo(props.book.year, details().genres?.slice(0, 3).join(" / "))}
           </Loading>
         }
-        actions={<WatchMenu item={props.book} ids={ids()} at={{}} />}
+        actions={<WatchMenu item={props.book} ids={ids()} />}
       />
       <Tabs
         tabs={tabs()}

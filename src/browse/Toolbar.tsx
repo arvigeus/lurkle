@@ -25,6 +25,8 @@ export function Toolbar(props: {
   after?: JSX.Element;
   /** Controls at the start of the tools on the right, such as a country picker. */
   tools?: JSX.Element;
+  searchTools?: JSX.Element;
+  onCloseSearch?: () => void;
 }) {
   let input: HTMLInputElement | undefined;
   const [open, setOpen] = createSignal(() => !!props.query);
@@ -44,6 +46,7 @@ export function Toolbar(props: {
     setOpen(false);
     setDraft("");
     commit("");
+    props.onCloseSearch?.();
   }
 
   onSettled(() => {
@@ -113,8 +116,13 @@ export function Toolbar(props: {
           </button>
         </form>
       </Show>
-      <div class="ml-auto flex min-w-0 items-center gap-px">
-        {props.tools}
+      <div
+        class={[
+          "ml-auto flex min-w-0 items-center gap-px",
+          open() && props.searchTools !== undefined && "shrink-0",
+        ]}
+      >
+        {open() && props.searchTools !== undefined ? props.searchTools : props.tools}
         <Show when={!open()}>
           <button
             type="button"
@@ -136,7 +144,7 @@ export function Toolbar(props: {
         >
           <Star size={20} />
         </button>
-        <Show when={props.onFilters}>
+        <Show when={(!open() || props.searchTools === undefined) && props.onFilters}>
           {(onFilters) => (
             <button
               type="button"

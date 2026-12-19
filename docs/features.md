@@ -41,9 +41,9 @@ the reason).
 | Scores: TMDB, MyAnimeList, IMDb, Rotten Tomatoes, Metacritic                               | essential  | done    | OMDb and MDBList keys; Jikan for public MAL scores                  |
 | Watch online: providers and own links in one menu                                          | essential  | done    |                                                                     |
 | Trailers (YouTube links)                                                                   | useful     | done    |                                                                     |
-| Tabs: Overview, Collections, Cast, Episodes, Services, Subtitles, Spoilers                 | essential  | done    | Each tab only where its data can exist                              |
-| Person credits (TMDB)                                                                      | useful     | built   |                                                                     |
-| Episodes: TMDB, TVmaze, OMDb, anime via animap/Kitsu, manual entry                         | essential  | done    |                                                                     |
+| Tabs: Overview, Episodes, Cast & crew, Collections, Services, Subtitles, Spoilers          | essential  | done    | Each tab only where its data can exist                              |
+| TMDB credits by role, newest first                                                         | useful     | built   |                                                                     |
+| Episodes: TMDB, TVmaze, OMDb, anime via animap/Kitsu                                       | essential  | done    |                                                                     |
 | Episodes for IMDb-only series from Cinemeta                                                | improved   | done    | Legacy showed none without an OMDb key                              |
 | Services: Watchmode, TMDB/JustWatch, official site                                         | useful     | built   |                                                                     |
 | Subtitles from OpenSubtitles                                                               | useful     | built   |                                                                     |
@@ -55,14 +55,14 @@ the reason).
 
 ## Providers and links
 
-| Capability                                                                        | Class     | Status  | Notes                                                       |
-| --------------------------------------------------------------------------------- | --------- | ------- | ----------------------------------------------------------- |
-| URL templates with placeholders and `{kind:a\|b}`                                 | essential | done    | HTTPS only, no credentials, values encoded                  |
-| Spaces Movies, Series, Anime, Books, Music; modes External link and Direct stream | essential | done    | Media file extensions always play directly                  |
-| Import and export `lurkle.providers` v1 files                                     | essential | done    | Published interchange format, kept as is                    |
-| Subscribed provider list by URL, hourly refresh, keeps last copy                  | essential | built   | Own providers first, duplicates dropped                     |
-| Links for one title                                                               | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
-| "Player page" mode alias, `.lurkle` files                                         | obsolete  | dropped | Old names                                                   |
+| Capability                                                                                   | Class     | Status  | Notes                                                       |
+| -------------------------------------------------------------------------------------------- | --------- | ------- | ----------------------------------------------------------- |
+| URL templates with placeholders and `{kind:a\|b}`                                            | essential | done    | HTTPS only, no credentials, values encoded                  |
+| Movies, Series, Anime (shared or split), Books, Music; modes External link and Direct stream | essential | done    | Media file extensions always play directly                  |
+| Import and export `lurkle.providers` v1 files                                                | essential | done    | Published interchange format, kept as is                    |
+| Subscribed provider list by URL, hourly refresh, keeps last copy                             | essential | built   | Own providers first, duplicates dropped                     |
+| Links for one title                                                                          | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
+| "Player page" mode alias, `.lurkle` files                                                    | obsolete  | dropped | Old names                                                   |
 
 ## Music
 
@@ -70,7 +70,7 @@ the reason).
 | ---------------------------------------------------------------------- | --------- | ------- | ------------------------------------------------------ |
 | YouTube Music through `/api/music`: chart, search, genres, collections | essential | done    | Fixed lookups, validated, cached at the edge           |
 | Artists, albums and playlists open in place; Back returns              | essential | done    | Collection in the address, so the browser's Back works |
-| Queue: next and previous, auto-advance, skip up to 5 failing tracks    | essential | done    |                                                        |
+| Queue with shuffle, repeat, auto-advance and failure skipping          | essential | done    |                                                        |
 | Playback continues across spaces                                       | essential | done    | Player lives in the shell                              |
 | Show or hide the video, remembered                                     | essential | done    | Shown by default, YouTube embed rules                  |
 | Music playlist setting replaces the chart                              | useful    | built   |                                                        |
@@ -95,11 +95,11 @@ the reason).
 
 | Capability                                                       | Class     | Status  | Notes                                                        |
 | ---------------------------------------------------------------- | --------- | ------- | ------------------------------------------------------------ |
-| Keys: TMDB, OMDb, MDBList, MyAnimeList, Watchmode, OpenSubtitles | essential | done    | Stored in the browser only                                   |
+| Keys: TMDB, OMDb, MDBList, MyAnimeList, Watchmode, OpenSubtitles | essential | done    | Saved locally and included in Services backups               |
 | Music playlist                                                   | essential | done    |                                                              |
 | Streaming region                                                 | essential | built   | The browser's country, or the one chosen on the Services tab |
 | Provider editor                                                  | essential | done    |                                                              |
-| Private backup export and import                                 | useful    | built   | New format; old backups are refused                          |
+| Private backup export and import                                 | useful    | built   | Includes saved API keys                                      |
 | Clear all                                                        | essential | built   |                                                              |
 | Storage unavailable or corrupted: defaults and a notice          | essential | done    | Each stored value is validated on read                       |
 | Migrations of older settings                                     | obsolete  | dropped | No legacy storage compatibility                              |

@@ -1,0 +1,31 @@
+{
+  "format": "lurkle.backup",
+  "version": 1,
+  "keys": {
+    "tmdb": "replace-with-your-tmdb-key",
+    "omdb": "replace-with-your-omdb-key",
+    "mdblist": "replace-with-your-mdblist-key",
+    "mal": "replace-with-your-mal-key",
+    "watchmode": "replace-with-your-watchmode-key",
+    "opensubtitles": "replace-with-your-opensubtitles-key"
+  },
+  "playlist": "PLyourPlaylistID",
+  "providerListUrl": "https://example.org/lurkle-providers.json",
+  "favorites": [
+    {
+      "kind": "book",
+      "space": "books",
+      "id": "OL45804W",
+      "name": "Fantastic Mr Fox"
+    }
+  ],
+  "links": [
+    {
+      "space": "movies",
+      "key": "movies/tmdb-603",
+      "title": "The Matrix",
+      "name": "Film details",
+      "url": "https://www.themoviedb.org/movie/603"
+    }
+  ]
+}

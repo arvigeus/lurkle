@@ -26,14 +26,14 @@ const Backup = v.object({
 
 type Library = Pick<Stored, "settings" | "providerList" | "favorites" | "links">;
 
-export function encodeBackup(data: Library, includeKeys: boolean): string {
+export function encodeBackup(data: Library): string {
   return (
     JSON.stringify(
       {
         format: FORMAT,
         version: VERSION,
         exported: new Date().toISOString(),
-        keys: includeKeys ? data.settings.keys : undefined,
+        keys: data.settings.keys,
         playlist: data.settings.playlist,
         providerListUrl: data.providerList?.url,
         favorites: data.favorites,

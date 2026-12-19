@@ -1,13 +1,15 @@
 // Film tabs past the overview, loaded when one opens.
 import { createMemo, For, Loading, Match, Show, Switch, useContext } from "solid-js";
 import { AppContext } from "../app/context";
+import { createFeed } from "../browse/feed";
+import { FeedFooter } from "../browse/FeedFooter";
 import { CountryPicker } from "../browse/CountryPicker";
 import { TitleGrid } from "../browse/TitleCard";
 import { createFetch } from "../lib/fetching";
 import { regionName } from "../lib/regions";
 import { joinInfo } from "../lib/text";
 import { openSubtitles, type Service } from "../sources/services";
-import type { Episode } from "../sources/types";
+import type { Episode, Person } from "../sources/types";
 import { Art } from "../ui/Art";
 import { Section, TabPending } from "../ui/Status";
 import { People } from "./Credits";
@@ -40,14 +42,50 @@ export default function FilmExtraTab(props: FilmExtraProps) {
 }
 
 function Cast(props: FilmTabProps) {
-  const people = () => [...(props.details().cast ?? [])];
+  const people = createMemo(() => {
+    const d = props.details();
+    const named = (people: typeof d.cast, role: string) =>
+      (people ?? []).map((p) => ({ ...p, role }));
+    const crew = d.crew?.length
+      ? d.crew
+      : [...named(d.directors, "Director"), ...named(d.writers, "Writer")];
+    const leads = new Set(["Director", "Writer", "Screenplay", "Producer", "Executive Producer"]);
+    return [
+      ...named(d.creators, "Creator"),
+      ...crew.filter((p) => leads.has(p.role ?? "")),
+      ...(d.cast ?? []),
+      ...crew.filter((p) => !leads.has(p.role ?? "")),
+    ];
+  });
   return (
     <Show
       when={people().length}
-      fallback={<p class="text-muted">No cast is listed for this title.</p>}
+      fallback={<p class="text-muted">No cast or crew is listed for this title.</p>}
     >
-      <People people={people()} search={props.search} />
+      <Show
+        when={props.details().moreCredits && props.details().anilistId}
+        fallback={<People people={people()} search={props.search} />}
+      >
+        {(id) => <AnimePeople id={id()} first={people()} search={props.search} />}
+      </Show>
     </Show>
+  );
+}
+
+function AnimePeople(props: { id: number; first: Person[]; search: string }) {
+  const feed = createFeed<Person>(
+    async (cursor, signal) => {
+      if (!cursor) return { items: props.first, next: 2 };
+      const { moreAnimeCredits } = await import("../sources/anilist");
+      return moreAnimeCredits(props.id, Number(cursor), signal);
+    },
+    { key: (p) => JSON.stringify([p.link, p.name, p.role]) },
+  );
+  return (
+    <>
+      <People people={feed.items()} search={props.search} />
+      <FeedFooter feed={feed} loading="Loading credits…" empty="No credits listed." />
+    </>
   );
 }
 
@@ -62,10 +100,10 @@ function Episodes(props: FilmTabProps) {
   const episodes = createFetch((signal) =>
     loadEpisodes(props.title, props.details(), season(), app.settings.keys(), signal),
   );
-  let manual!: HTMLInputElement;
+
   return (
     <div class="grid gap-5">
-      <div class="flex flex-wrap items-end gap-3">
+      <div class="flex flex-wrap items-end gap-3 empty:hidden">
         <Show when={seasons().length > 1}>
           <label class="grid gap-1.5 text-sm text-muted">
             Season
@@ -83,35 +121,11 @@ function Episodes(props: FilmTabProps) {
             </select>
           </label>
         </Show>
-        <form
-          class="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const n = Number(manual.value);
-            if (Number.isSafeInteger(n) && n > 0) props.onEpisode(season(), n);
-          }}
-        >
-          <label class="grid gap-1.5 text-sm text-muted">
-            Episode number
-            <input
-              ref={manual}
-              class="field w-28"
-              type="number"
-              min="1"
-              value={props.episode ?? ""}
-            />
-          </label>
-          <button type="submit" class="btn">
-            Choose
-          </button>
-        </form>
       </div>
       <Section fallback={<TabPending label="Episodes" />}>
         <Show
           when={episodes().length}
-          fallback={
-            <p class="text-muted">No episode list is available. Enter an episode number above.</p>
-          }
+          fallback={<p class="text-muted">No episode list is available.</p>}
         >
           <ol class="grid gap-2">
             <For each={episodes()}>

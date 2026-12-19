@@ -104,12 +104,12 @@ export default function TitlePage() {
       aria-label="Title"
     >
       <div
-        class="min-h-0 flex-1 overflow-auto overscroll-contain px-(--edge) pt-[22px] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] [scrollbar-color:#ffffff33_transparent] [scrollbar-width:thin] max-md:pt-[max(8px,env(safe-area-inset-top))]"
+        class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto wrap-anywhere overscroll-contain px-(--edge) pt-[22px] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] [scrollbar-color:#ffffff33_transparent] [scrollbar-width:thin] max-md:pt-[max(8px,env(safe-area-inset-top))]"
         onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 8)}
       >
         <div
           class={[
-            "-ml-2.5 flex w-[min(100%+10px,740px)] items-center gap-2 rounded-xl transition-colors max-md:sticky max-md:top-0 max-md:z-10",
+            "-ml-[10px] flex w-[min(100%+10px,740px)] items-center gap-2 rounded-xl transition-colors max-md:sticky max-md:top-0 max-md:z-10",
             scrolled() && "max-md:bg-deep/90 max-md:backdrop-blur-md",
           ]}
         >

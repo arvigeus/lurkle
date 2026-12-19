@@ -3,12 +3,22 @@ import { standardEbooksId } from "../lib/bookIds";
 import { ServiceError } from "../lib/http";
 import { secure } from "../lib/url";
 
-export const PROVIDER_SPACES = ["movies", "series", "anime", "books", "music"] as const;
+export const PROVIDER_SPACES = [
+  "movies",
+  "series",
+  "anime",
+  "animeMovies",
+  "animeSeries",
+  "books",
+  "music",
+] as const;
 export type ProviderSpace = (typeof PROVIDER_SPACES)[number];
 export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   movies: "Movies",
   series: "Series",
   anime: "Anime",
+  animeMovies: "Anime movies",
+  animeSeries: "Anime series",
   books: "Books",
   music: "Music",
 };

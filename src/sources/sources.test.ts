@@ -1,4 +1,7 @@
+import { staffFacts } from "./staffProfile";
 import { describe, expect, it } from "vite-plus/test";
+import { staffCredits } from "./anilist";
+import { filmography } from "./tmdb";
 import type { Broadcast, Title } from "../media";
 import { kitsuIdOf, mergeEpisodes } from "./animeEpisodes";
 import { filterTitles } from "./filmFilters";
@@ -221,4 +224,72 @@ describe("anime episodes", () => {
       [3, undefined],
     ]);
   });
+});
+
+it("sorts acting and crew credits by full date and keeps undated work last", () => {
+  const cast = [
+    { id: 1, media_type: "movie", character: "Peter", release_date: "2025-01-01" },
+    { id: 2, media_type: "movie" },
+  ];
+  const crew = [{ id: 3, media_type: "tv", job: "Director", first_air_date: "2025-11-01" }];
+  const credits = filmography(cast, crew);
+  expect(credits.map((c) => c.title.tmdbId)).toEqual([3, 1, 2]);
+  expect(credits[1]).toMatchObject({ job: "Actor", character: "Peter" });
+  expect(credits[0].job).toBe("Director");
+});
+
+describe("AniList staff credits", () => {
+  const node = {
+    id: 1,
+    idMal: 123,
+    title: { english: null, romaji: "Example" },
+    format: "TV",
+    startDate: { year: 2023, month: 4, day: 2 },
+  };
+  it("keeps voice characters and production jobs separate on the same title", () => {
+    const credits = staffCredits(
+      [{ node, characters: [{ name: { full: "A" } }, { name: { full: "B" } }] }],
+      [{ node, staffRole: "Director" }],
+    );
+    expect(credits).toMatchObject([
+      {
+        job: "Voice actor",
+        character: "A / B",
+        date: 20230402,
+        title: { space: "series", ref: { source: "anime", id: 123 } },
+      },
+      { job: "Director" },
+    ]);
+  });
+  it("keeps films and skips adult or unavailable titles", () => {
+    const credits = staffCredits(
+      [],
+      [
+        { node: null },
+        { node: { ...node, idMal: null } },
+        { node: { ...node, isAdult: true } },
+        { node: { ...node, format: "MOVIE" }, staffRole: "Producer" },
+      ],
+    );
+    expect(credits).toMatchObject([{ title: { space: "movies" }, job: "Producer" }]);
+  });
+});
+
+it("formats partial staff dates and omits missing profile fields", () => {
+  expect(
+    staffFacts({ name: {}, dateOfBirth: { year: null, month: 5, day: 10 }, yearsActive: [1999] }),
+  ).toEqual([
+    { label: "Birth", value: "May 10" },
+    { label: "Years active", value: "1999–Present" },
+  ]);
+  expect(
+    staffFacts({
+      name: {},
+      dateOfDeath: { year: 2010, month: null, day: null },
+      yearsActive: [1980, 2009],
+    }),
+  ).toEqual([
+    { label: "Death", value: "2010" },
+    { label: "Years active", value: "1980–2009" },
+  ]);
 });

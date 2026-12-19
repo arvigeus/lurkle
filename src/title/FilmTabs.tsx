@@ -20,7 +20,7 @@ export type FilmTab =
 
 export const FILM_TAB_LABEL: Record<FilmTab, string> = {
   overview: "Overview",
-  cast: "Cast",
+  cast: "Cast & crew",
   episodes: "Episodes",
   collections: "Collections",
   services: "Services",
@@ -33,9 +33,9 @@ export function filmTabs(
   title: Title,
   keys: { tmdb?: string; watchmode?: string; opensubtitles?: string },
 ): FilmTab[] {
-  const tabs: FilmTab[] = ["overview", "cast"];
+  const tabs: FilmTab[] = ["overview"];
   if (title.space === "series") tabs.push("episodes");
-  tabs.push("collections");
+  tabs.push("cast", "collections");
   if (title.ref.source !== "anime" && (keys.tmdb || keys.watchmode)) tabs.push("services");
   if (keys.opensubtitles) tabs.push("subtitles");
   tabs.push("spoilers");

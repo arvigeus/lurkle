@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   Match,
+  For,
   onSettled,
   Show,
   Switch,
@@ -18,6 +19,8 @@ import ExternalLink from "@lucide/solid/icons/external-link";
 import Pause from "@lucide/solid/icons/pause";
 import PictureInPicture2 from "@lucide/solid/icons/picture-in-picture-2";
 import Play from "@lucide/solid/icons/play";
+import Shuffle from "@lucide/solid/icons/shuffle";
+import Repeat from "@lucide/solid/icons/repeat";
 import X from "@lucide/solid/icons/x";
 import { AppContext } from "../app/context";
 import { download } from "../lib/download";
@@ -84,12 +87,33 @@ export default function PlayerBar() {
 
 /** Name and artist, or a problem with playing it in their place. */
 function TrackInfo(props: { track: Track; note?: string }) {
+  const app = useContext(AppContext);
   return (
-    <div class="mr-1.5 min-w-0 flex-1 max-sm:col-span-2 max-sm:row-start-1 max-sm:px-2">
-      <p class="truncate font-semibold">{props.track.name}</p>
-      <p class={["truncate text-sm", props.note ? "text-accent" : "text-muted"]}>
-        {props.note || joinInfo(props.track.artist, props.track.album)}
-      </p>
+    <div class="flex min-w-0 flex-1 items-center max-sm:col-span-2 max-sm:row-start-1">
+      <div class="mr-1.5 min-w-0 flex-1 max-sm:px-2">
+        <p class="truncate font-semibold">{props.track.name}</p>
+        <p class={["truncate text-sm", props.note ? "text-accent" : "text-muted"]}>
+          {props.note || joinInfo(props.track.artist, props.track.album)}
+        </p>
+      </div>
+      <For each={["shuffle", "repeat"] as const}>
+        {(mode) => (
+          <button
+            type="button"
+            class="icon-btn size-10"
+            aria-label={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
+            title={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
+            aria-pressed={app.settings.settings()[mode] ? "true" : "false"}
+            onClick={() =>
+              app.settings
+                .togglePlayback(mode)
+                .catch(() => app.notify("Couldn’t save playback preferences."))
+            }
+          >
+            {mode === "shuffle" ? <Shuffle size={17} /> : <Repeat size={17} />}
+          </button>
+        )}
+      </For>
     </div>
   );
 }
@@ -229,12 +253,9 @@ function YouTubeBar() {
       youtube?.destroy();
     };
   });
-  createEffect(
-    () => track()?.videoId,
-    (id) => {
-      if (id) youtube?.load(id);
-    },
-  );
+  createEffect(app.player.now, (current) => {
+    if (current?.kind === "track" && !current.url) youtube?.load(current.track.videoId);
+  });
 
   return (
     <>

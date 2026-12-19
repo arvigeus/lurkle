@@ -135,6 +135,10 @@ export async function tvmazeDetails(id: number, signal: AbortSignal): Promise<Ti
   const x = await getJson<
     Show & {
       _embedded?: {
+        crew?: {
+          type: string;
+          person: { name: string; url?: string; image?: { medium?: string } | null };
+        }[];
         cast?: {
           person: { name: string; url?: string; image?: { medium?: string } | null };
           character: { name: string };
@@ -143,7 +147,7 @@ export async function tvmazeDetails(id: number, signal: AbortSignal): Promise<Ti
         seasons?: { number: number; name?: string }[];
       };
     }
-  >(API + "shows/" + id + "?embed[]=cast&embed[]=images&embed[]=seasons", { signal });
+  >(API + "shows/" + id + "?embed[]=cast&embed[]=crew&embed[]=images&embed[]=seasons", { signal });
   const embedded = x._embedded ?? {};
   const gallery = (embedded.images ?? [])
     .filter((image) => image.type === "background")
@@ -158,9 +162,15 @@ export async function tvmazeDetails(id: number, signal: AbortSignal): Promise<Ti
       number: s.number,
       name: s.name || "Season " + s.number,
     })),
+    crew: embedded.crew?.map((p) => ({
+      name: p.person.name,
+      role: p.type,
+      art: p.person.image?.medium,
+      link: p.person.url,
+    })),
     cast: embedded.cast?.map((p) => ({
       name: p.person.name,
-      role: p.character.name,
+      role: p.character.name ? "as " + p.character.name : undefined,
       art: p.person.image?.medium,
       link: p.person.url,
     })),

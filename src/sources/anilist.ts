@@ -1,3 +1,4 @@
+import type { StaffProfile } from "./staffProfile";
 // AniList: the public anime catalog, and anime details. Titles carry their
 // MyAnimeList ID, which is the anime's identity everywhere in Lurkle.
 import { postJson, ServiceError } from "../lib/http";
@@ -26,7 +27,7 @@ interface Media {
   title: { english: string | null; romaji: string };
   coverImage?: { large?: string };
   bannerImage?: string | null;
-  startDate?: { year: number | null };
+  startDate?: { year: number | null; month?: number | null; day?: number | null };
   averageScore?: number | null;
   genres?: string[];
   episodes?: number | null;
@@ -119,31 +120,81 @@ export async function anilistTitle(malId: number, signal: AbortSignal) {
 export const animeInfo = (x: Title) =>
   joinInfo(x.year, x.genres?.[0], (x.episodeCount ?? 0) > 1 && x.episodeCount + " episodes");
 
+interface AnimeCredits {
+  staff?: {
+    pageInfo?: { hasNextPage: boolean };
+    edges: {
+      role: string;
+      node: { id: number; name: { full: string }; image?: { medium?: string }; siteUrl?: string };
+    }[];
+  };
+  characters: {
+    pageInfo?: { hasNextPage: boolean };
+    edges: {
+      node: { name: { full: string }; image?: { medium?: string } };
+      voiceActors: {
+        id: number;
+        name: { full: string };
+        image?: { medium?: string };
+        siteUrl?: string;
+      }[];
+    }[];
+  };
+}
+const CREDIT_FIELDS = ` staff(perPage:50,page:$page){pageInfo{hasNextPage} edges{role node{id name{full} image{medium} siteUrl}}}
+ characters(sort:ROLE,perPage:50,page:$page){pageInfo{hasNextPage} edges{node{name{full} image{medium}} voiceActors(language:JAPANESE){id name{full} image{medium} siteUrl}}}
+`;
+function credits(x: AnimeCredits) {
+  return {
+    crew: x.staff?.edges.map(({ role, node }) => ({
+      role,
+      name: node.name.full,
+      art: node.image?.medium,
+      link: node.siteUrl,
+      anilistStaff: node.id,
+    })),
+    cast: x.characters.edges.flatMap((c) => {
+      return (c.voiceActors.length ? c.voiceActors : [undefined]).map((actor) => ({
+        name: actor?.name.full || c.node.name.full,
+        role: actor && c.node.name.full ? "Voice of " + c.node.name.full : undefined,
+        art: actor?.image?.medium || c.node.image?.medium,
+        link: actor?.siteUrl,
+        anilistStaff: actor?.id,
+      }));
+    }),
+
+    moreCredits: !!(x.staff?.pageInfo?.hasNextPage || x.characters.pageInfo?.hasNextPage),
+  };
+}
+export async function moreAnimeCredits(id: number, page: number, signal: AbortSignal) {
+  const data = await graphql<{ Media: AnimeCredits }>(
+    `query($id:Int!,$page:Int!){Media(id:$id,type:ANIME,isAdult:false){${CREDIT_FIELDS}}}`,
+    { id, page },
+    signal,
+  );
+  const result = credits(data.Media);
+  return {
+    items: [...result.cast, ...(result.crew ?? [])],
+    next: result.moreCredits ? page + 1 : undefined,
+  };
+}
+
 export async function anilistDetails(malId: number, signal: AbortSignal): Promise<TitleDetails> {
-  const query = `query($id:Int!){Media(idMal:$id,type:ANIME,isAdult:false){
+  const query = `query($id:Int!,$page:Int=1){Media(idMal:$id,type:ANIME,isAdult:false){
  ${MEDIA_FIELDS} description(asHtml:false) duration trailer{id site}
  studios(isMain:true){nodes{name}}
- characters(sort:ROLE,perPage:24){edges{node{name{full} image{medium}} voiceActors(language:JAPANESE){name{full} image{medium} siteUrl}}}
+ ${CREDIT_FIELDS}
  relations{nodes{${MEDIA_FIELDS}}} recommendations(perPage:12){nodes{mediaRecommendation{${MEDIA_FIELDS}}}}}}`;
   const data = await graphql<{
     Media:
-      | (Media & {
-          duration?: number | null;
-          trailer?: { id: string; site: string } | null;
-          studios: { nodes: { name: string }[] };
-          characters: {
-            edges: {
-              node: { name: { full: string }; image?: { medium?: string } };
-              voiceActors: {
-                name: { full: string };
-                image?: { medium?: string };
-                siteUrl?: string;
-              }[];
-            }[];
-          };
-          relations: { nodes: Media[] };
-          recommendations: { nodes: { mediaRecommendation: Media | null }[] };
-        })
+      | (Media &
+          AnimeCredits & {
+            duration?: number | null;
+            trailer?: { id: string; site: string } | null;
+            studios: { nodes: { name: string }[] };
+            relations: { nodes: Media[] };
+            recommendations: { nodes: { mediaRecommendation: Media | null }[] };
+          })
       | null;
   }>(query, { id: malId }, signal);
   const x = data.Media;
@@ -166,16 +217,66 @@ export async function anilistDetails(malId: number, signal: AbortSignal): Promis
     episodeCount: x.episodes ?? undefined,
     studios: x.studios.nodes.map((s) => s.name),
     trailers: trailer ? [{ name: "Trailer", url: trailer }] : [],
-    cast: x.characters.edges.map((c) => {
-      const actor = c.voiceActors[0];
-      return {
-        name: actor?.name.full || c.node.name.full,
-        role: actor ? c.node.name.full : undefined,
-        art: actor?.image?.medium || c.node.image?.medium,
-        link: actor?.siteUrl,
-      };
-    }),
+    ...credits(x),
     related: related(x.relations.nodes),
     recommended: related(x.recommendations.nodes.map((r) => r.mediaRecommendation)),
+  };
+}
+
+interface StaffWork {
+  node: Media | null;
+  staffRole?: string | null;
+  characters?: { name: { full: string } }[] | null;
+}
+type WorkList = { edges: StaffWork[]; pageInfo: { hasNextPage: boolean } };
+
+export function staffCredits(voices: StaffWork[], production: StaffWork[]) {
+  const map = (rows: StaffWork[], voice: boolean) =>
+    rows.flatMap(({ node, characters, staffRole }) => {
+      if (!node || node.isAdult || node.format === "MUSIC") return [];
+      const item = title(node, node.format === "MOVIE" ? "movies" : "series");
+      if (!item) return [];
+      const date = node.startDate;
+      return [
+        {
+          title: item,
+          job: voice ? "Voice actor" : staffRole || "Crew",
+          character:
+            characters
+              ?.map((c) => c.name.full)
+              .filter(Boolean)
+              .join(" / ") || undefined,
+          date: (date?.year ?? 0) * 10000 + (date?.month ?? 0) * 100 + (date?.day ?? 0),
+        },
+      ];
+    });
+  return [...map(voices, true), ...map(production, false)];
+}
+
+const WORK_FIELDS =
+  "id idMal format isAdult title{english romaji} coverImage{large} startDate{year month day} siteUrl";
+const PROFILE_FIELDS =
+  "name{native alternative} languageV2 primaryOccupations gender dateOfBirth{year month day} dateOfDeath{year month day} age yearsActive homeTown bloodType description(asHtml:true)";
+export async function anilistStaff(id: number, page: number, signal: AbortSignal) {
+  const data = await graphql<{
+    Staff: (Partial<StaffProfile> & { characterMedia: WorkList; staffMedia: WorkList }) | null;
+  }>(
+    `query($id:Int!,$page:Int!){Staff(id:$id){
+ ${page === 1 ? PROFILE_FIELDS : ""}
+ characterMedia(page:$page,perPage:25,sort:[START_DATE_DESC]){
+ pageInfo{hasNextPage} edges{characters{name{full}} node{${WORK_FIELDS}}}}
+ staffMedia(type:ANIME,page:$page,perPage:25,sort:[START_DATE_DESC]){
+ pageInfo{hasNextPage} edges{staffRole node{${WORK_FIELDS}}}}
+ }}`,
+    { id, page },
+    signal,
+  );
+  if (!data.Staff) throw new ServiceError("AniList couldn’t load this profile.");
+  const { characterMedia, staffMedia, ...profile } = data.Staff;
+  return {
+    profile: profile.name ? { ...profile, name: profile.name } : undefined,
+    items: staffCredits(characterMedia.edges, staffMedia.edges),
+    next:
+      characterMedia.pageInfo.hasNextPage || staffMedia.pageInfo.hasNextPage ? page + 1 : undefined,
   };
 }

@@ -30,7 +30,12 @@ function hoverText(item: Title | Book): string {
  * A poster that opens the title. The item travels in the history entry, so the
  * page shows it at once instead of looking it up again.
  */
-export function TitleCard(props: { item: Title | Book; search?: string; class?: string }) {
+export function TitleCard(props: {
+  item: Title | Book;
+  search?: string;
+  class?: string;
+  subtitle?: string;
+}) {
   return (
     <a
       href={itemPath(props.item) + (props.search ?? "")}
@@ -46,14 +51,18 @@ export function TitleCard(props: { item: Title | Book; search?: string; class?: 
       <span class="mt-2.5 block truncate font-semibold group-hover:text-accent max-md:mt-1.5 max-md:text-sm">
         {props.item.name}
       </span>
-      <small class="block truncate text-[13px] text-muted">{cardInfo(props.item)}</small>
+      <small class="block truncate text-[13px] text-muted" title={props.subtitle}>
+        {props.subtitle ?? cardInfo(props.item)}
+      </small>
     </a>
   );
 }
 
+export const GRID =
+  "grid grid-cols-[repeat(auto-fill,minmax(175px,1fr))] gap-x-5 gap-y-6.5 max-md:grid-cols-[repeat(auto-fill,minmax(min(140px,44%),1fr))] max-md:gap-x-3 max-md:gap-y-5";
 export function TitleGrid(props: { items: readonly (Title | Book)[]; search?: string }) {
   return (
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(175px,1fr))] gap-x-5 gap-y-6.5 max-md:grid-cols-[repeat(auto-fill,minmax(min(140px,44%),1fr))] max-md:gap-x-3 max-md:gap-y-5">
+    <div class={GRID}>
       <For each={props.items} keyed={itemKey}>
         {(item) => <TitleCard item={item()} search={props.search} />}
       </For>

@@ -133,6 +133,8 @@ export const Settings = v.object({
   region: v.pipe(v.string(), v.regex(/^[A-Z]{2}$/)),
   playlist: v.string(),
   videoVisible: v.boolean(),
+  shuffle: v.optional(v.boolean(), false),
+  repeat: v.optional(v.boolean(), false),
 });
 
 export const ProviderList = v.object({

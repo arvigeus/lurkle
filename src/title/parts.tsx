@@ -60,14 +60,21 @@ export function Hero(props: {
       ]}
     >
       {props.backdrop}
-      <div class="mb-[18px] flex min-h-[clamp(68px,13vh,152px)] items-end max-md:mb-3 max-md:min-h-[60px]">
-        <h1 class="text-[clamp(36px,4.3vw,72px)] leading-[1.05] font-bold tracking-[-0.04em] text-balance">
+      <div
+        class={[
+          "mb-[18px] flex items-end max-md:mb-3",
+          props.item.kind === "title"
+            ? "min-h-[clamp(90px,16vh,172px)] max-md:min-h-24"
+            : "min-h-[clamp(68px,13vh,152px)] max-md:min-h-[60px]",
+        ]}
+      >
+        <h1 class="w-full min-w-0 max-w-full text-[clamp(36px,4.3vw,72px)] leading-[1.05] font-bold tracking-[-0.04em] text-balance">
           {props.heading ?? props.item.name}
         </h1>
       </div>
-      <div class="leading-[1.7] text-[#dadce0] max-md:text-sm">{props.info}</div>
+      <div class="min-h-[1.7em] leading-[1.7] text-[#dadce0] max-md:text-sm">{props.info}</div>
       {props.extra}
-      <div class="my-5 flex flex-wrap items-center gap-2 max-md:mt-3.5 max-md:mb-1.5">
+      <div class="my-5 flex flex-wrap items-center gap-2 max-[420px]:gap-1 max-[420px]:[&_.btn]:px-2 max-md:mt-3.5 max-md:mb-1.5">
         {props.actions}
         <FavoriteButton item={props.item} class={ACTION_ICON} />
       </div>
@@ -128,7 +135,7 @@ export function Fact(props: {
         <dt class="min-w-[94px] shrink-0 text-sm text-[#b6b7be] max-md:min-w-[78px]">
           {props.label}
         </dt>
-        <dd class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <dd class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <For each={values()}>{(value) => <span>{value}</span>}</For>
         </dd>
       </div>
