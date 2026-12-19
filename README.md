@@ -69,9 +69,13 @@ For a series, **Watch online** always opens the list. A check mark shows the
 current provider. Choose one, then pick an episode to start watching.
 The next time you open the series, the first available provider is selected again.
 
-Each provider has one of two modes.
+Choose how each provider opens.
 
 - **External link** opens the page in a new tab. This is the default.
+- **Embedded player** opens a movie, series or anime player inside Lurkle.
+  Select this mode in Settings or add `"embed": true` to that provider in
+  your JSON list. If the player stays blank, use
+  the arrow in the player header to open it in a new tab.
 - **Direct stream** plays the address in Lurkle's own player. Use it for audio
   and video files or HLS streams from a server you control. Addresses ending in
   `.mp4`, `.mp3`, `.m3u8` and other media extensions always play this way.
@@ -177,6 +181,7 @@ A backup containing only playback providers looks like this.
     {
       "space": "Series",
       "name": "Home server",
+      "embed": true,
       "mode": "External link",
       "url": "https://media.example.org/shows/{tmdbId}/{season}/{episode}"
     }
@@ -188,7 +193,8 @@ A backup containing only playback providers looks like this.
 | ------- | ------------------------------------------------------------------------------- |
 | `space` | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books` or `Music` |
 | `name`  | Any label                                                                       |
-| `mode`  | `External link` (the default when left out) or `Direct stream`                  |
+| `mode`  | `External link` (default) or `Direct stream`                                    |
+| `embed` | Optional boolean. Set to `true` for a movie, series or anime player page.       |
 | `url`   | HTTPS URL template                                                              |
 
 Backups can be up to 20 MB. If any section is invalid, nothing is imported.

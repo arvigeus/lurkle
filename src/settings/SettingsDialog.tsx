@@ -28,6 +28,8 @@ import { loadProviderList, refreshProviderList, type ProviderList } from "../pro
 import {
   isValidTemplate,
   MODE_LABEL,
+  canEmbed,
+  PROVIDER_MODES,
   PROVIDER_SPACE_LABEL,
   PROVIDER_SPACES,
   sameProvider,
@@ -412,7 +414,14 @@ function ProviderEditor(props: {
               Space
               <select
                 class="field"
-                onChange={(e) => setForm({ ...form(), space: spaceOf(e.currentTarget.value) })}
+                onChange={(e) => {
+                  const space = spaceOf(e.currentTarget.value);
+                  setForm({
+                    ...form(),
+                    space,
+                    mode: !canEmbed(space) && form().mode === "embed" ? "link" : form().mode,
+                  });
+                }}
               >
                 <For each={PROVIDER_SPACES}>
                   {(space) => (
@@ -432,6 +441,11 @@ function ProviderEditor(props: {
                 <option value="link" selected={form().mode === "link"}>
                   {MODE_LABEL.link}
                 </option>
+                <Show when={canEmbed(form().space)}>
+                  <option value="embed" selected={form().mode === "embed"}>
+                    {MODE_LABEL.embed}
+                  </option>
+                </Show>
                 <option value="stream" selected={form().mode === "stream"}>
                   {MODE_LABEL.stream}
                 </option>
@@ -494,7 +508,8 @@ function ProviderEditor(props: {
 
 const spaceOf = (value: string): ProviderSpace =>
   PROVIDER_SPACES.find((s) => s === value) ?? "movies";
-const modeOf = (value: string): ProviderMode => (value === "stream" ? "stream" : "link");
+const modeOf = (value: string): ProviderMode =>
+  PROVIDER_MODES.find((mode) => mode === value) ?? "link";
 
 function ProviderListEditor(props: {
   list: ProviderList | null;

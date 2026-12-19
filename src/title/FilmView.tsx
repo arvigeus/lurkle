@@ -17,13 +17,7 @@ import { FILM_TAB_LABEL, FilmTabContent, filmTabs } from "./FilmTabs";
 import { ACTION_ICON, Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 import { MenuItem, SplitMenu } from "../ui/Menu";
 import type { Video } from "../sources/types";
-import {
-  resolveTemplate,
-  playsInLurkle,
-  isHlsUrl,
-  sameProvider,
-  type Provider,
-} from "../providers/provider";
+import { resolveTemplate, sameProvider, type Provider } from "../providers/provider";
 import { describeError } from "../lib/http";
 import { WatchMenu } from "./WatchMenu";
 import { matchesSpace, providerSpaceOf, templateValues } from "../providers/title";
@@ -89,13 +83,7 @@ export default function FilmView(props: { title: Title }) {
     if (!p) return app.notify("Choose a provider in Watch online first.");
     try {
       const url = resolveTemplate(p.url, templateValues(props.title, ids(), { season, episode }));
-      if (playsInLurkle(p.mode, url))
-        app.player.playVideo(
-          props.title.name + " · S" + season + " E" + episode,
-          url,
-          isHlsUrl(url),
-        );
-      else openExternal(url);
+      app.player.openProvider(props.title.name + " · S" + season + " E" + episode, p, url);
     } catch (error) {
       app.notify(describeError(error, "Couldn’t play this episode."));
     }
@@ -133,20 +121,10 @@ export default function FilmView(props: { title: Title }) {
         }
         actions={
           <>
-            <Loading
-              fallback={
-                <WatchMenu
-                  item={props.title}
-                  ids={{}}
-
-                  onSelect={selectProvider}
-                />
-              }
-            >
+            <Loading fallback={<WatchMenu item={props.title} ids={{}} onSelect={selectProvider} />}>
               <WatchMenu
                 item={props.title}
                 ids={ids()}
-
                 selected={provider()}
                 onSelect={selectProvider}
               />

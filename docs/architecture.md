@@ -149,6 +149,7 @@ shell offline. Hashed assets are served cache-first. hls.js, the flag font and
   (`lib/url.ts`) before it reaches the page.
 - HTML from catalogs is turned into plain text (`plainText`) and rendered as text.
 - `public/_headers` sets a CSP: scripts from the site and YouTube's player API, frames
-  from `youtube-nocookie.com` only, no plugins, no framing of Lurkle.
+  from HTTPS origins for YouTube and configured players, no plugins, no framing of Lurkle.
+  Embedded provider pages run in a sandbox without popups or top-level navigation.
 - Keys in browser storage are readable by any script running on the page. The CSP
   narrows that, but it is not a protection against XSS, and Settings says so.

@@ -2,8 +2,9 @@
 // playing while the person browses other spaces. The player bar, loaded on first
 // use, turns this state into media elements and the YouTube player.
 import { createMemo, createSignal } from "solid-js";
+import { openExternal } from "../lib/url";
 import { itemKey, type Broadcast, type Stream, type Track } from "../media";
-import { playsInLurkle, resolveTemplate, type Provider } from "../providers/provider";
+import { isDirectStream, resolveTemplate, type Provider } from "../providers/provider";
 
 /** Unavailable tracks skipped in a row before a queue stops by itself. */
 const MAX_SKIPS = 5;
@@ -20,7 +21,7 @@ export type NowPlaying =
       automatic: boolean;
     }
   | { kind: "broadcast"; item: Broadcast; stream: Stream }
-  | { kind: "video"; name: string; url: string; hls: boolean };
+  | { kind: "video"; name: string; url: string; embedded: boolean };
 
 export type Player = ReturnType<typeof createPlayer>;
 
@@ -69,7 +70,7 @@ export function createPlayer(
   function playTrack(track: Track, queue: () => readonly Track[], automatic = false) {
     if (!automatic) skipped = 0;
     // The person's own Music stream plays every song in place of YouTube.
-    const own = providers().find((p) => p.space === "music" && playsInLurkle(p.mode, p.url));
+    const own = providers().find((p) => p.space === "music" && isDirectStream(p.mode, p.url));
     const url = own
       ? resolveTemplate(own.url, {
           title: track.name,
@@ -103,9 +104,11 @@ export function createPlayer(
       setPlaying(false);
       setNow({ kind: "broadcast", item, stream });
     },
-    playVideo(name: string, url: string, hls: boolean) {
+    openProvider(name: string, provider: Provider, url: string) {
+      const direct = isDirectStream(provider.mode, url);
+      if (!direct && provider.mode !== "embed") return openExternal(url);
       setPlaying(false);
-      setNow({ kind: "video", name, url, hls });
+      setNow({ kind: "video", name, url, embedded: !direct });
     },
     skip(step: 1 | -1) {
       const target = neighbour(step);

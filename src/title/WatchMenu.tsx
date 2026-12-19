@@ -11,8 +11,6 @@ import { openExternal } from "../lib/url";
 import { newLink, type TitleLink } from "../library/links";
 import type { Book, Title } from "../media";
 import {
-  isHlsUrl,
-  playsInLurkle,
   readingProviders,
   sameProvider,
   PROVIDER_SPACE_LABEL,
@@ -55,8 +53,7 @@ export function WatchMenu(props: {
   const scan = () => props.item.kind === "book" && !!props.item.reader;
 
   function open(name: string, provider: Provider, url: string) {
-    if (playsInLurkle(provider.mode, url)) app.player.playVideo(name, url, isHlsUrl(url));
-    else openExternal(url);
+    app.player.openProvider(name, provider, url);
   }
 
   const primary = createMemo(() => {
@@ -112,7 +109,7 @@ export function WatchMenu(props: {
               note={
                 "problem" in choice
                   ? choice.problem
-                  : choice.provider.mode === "stream"
+                  : choice.provider.mode !== "link"
                     ? "Plays here"
                     : undefined
               }

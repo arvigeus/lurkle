@@ -6,6 +6,8 @@ import {
   MODE_LABEL,
   PROVIDER_SPACE_LABEL,
   PROVIDER_SPACES,
+  PROVIDER_MODES,
+  canEmbed,
   type Provider,
 } from "./provider";
 
@@ -16,20 +18,30 @@ export const MAX_FILE_SIZE = 1_000_000;
 const byLabel = <K extends string>(keys: readonly K[], labels: Record<K, string>) =>
   new Map(keys.map((key) => [labels[key], key]));
 const spaceByLabel = byLabel(PROVIDER_SPACES, PROVIDER_SPACE_LABEL);
-const modeByLabel = byLabel(["link", "stream"], MODE_LABEL);
+const modeByLabel = byLabel(PROVIDER_MODES, MODE_LABEL);
 
-export const ProviderEntry = v.object({
-  space: v.pipe(
-    v.picklist([...spaceByLabel.keys()]),
-    v.transform((label) => spaceByLabel.get(label) ?? "movies"),
-  ),
-  name: v.pipe(v.string(), v.trim(), v.nonEmpty()),
-  mode: v.pipe(
-    v.optional(v.picklist([...modeByLabel.keys()]), MODE_LABEL.link),
-    v.transform((label) => modeByLabel.get(label) ?? "link"),
-  ),
-  url: v.pipe(v.string(), v.trim(), v.check(isValidTemplate)),
-});
+export const ProviderEntry = v.pipe(
+  v.object({
+    space: v.pipe(
+      v.picklist([...spaceByLabel.keys()]),
+      v.transform((label) => spaceByLabel.get(label) ?? "movies"),
+    ),
+    name: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+    mode: v.pipe(
+      v.optional(v.picklist([...modeByLabel.keys()]), MODE_LABEL.link),
+      v.transform((label) => modeByLabel.get(label) ?? "link"),
+    ),
+    embed: v.optional(v.boolean()),
+    url: v.pipe(v.string(), v.trim(), v.check(isValidTemplate)),
+  }),
+  v.check((p) => !p.embed || p.mode !== "stream"),
+  // Keep one playback mode internally so Settings and subscribed lists behave alike.
+  v.transform(({ embed, ...p }): Provider => ({
+    ...p,
+    mode: embed === true ? "embed" : embed === false && p.mode === "embed" ? "link" : p.mode,
+  })),
+  v.check((p) => p.mode !== "embed" || canEmbed(p.space)),
+);
 
 export const backupHeader = { format: "lurkle.backup", version: 2 } as const;
 
@@ -75,7 +87,8 @@ export function providerEntry(p: Provider) {
   return {
     space: PROVIDER_SPACE_LABEL[p.space],
     name: p.name,
-    mode: MODE_LABEL[p.mode],
+    mode: MODE_LABEL[p.mode === "embed" ? "link" : p.mode],
+    ...(p.mode === "embed" ? { embed: true } : {}),
     url: p.url,
   };
 }

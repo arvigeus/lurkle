@@ -23,11 +23,13 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   music: "Music",
 };
 
-/** `link` opens a page in a new tab; `stream` plays the address in Lurkle's player. */
-export type ProviderMode = "link" | "stream";
+export const PROVIDER_MODES = ["link", "stream", "embed"] as const;
+export type ProviderMode = (typeof PROVIDER_MODES)[number];
+export const canEmbed = (space: ProviderSpace) => space !== "books" && space !== "music";
 export const MODE_LABEL: Record<ProviderMode, string> = {
   link: "External link",
   stream: "Direct stream",
+  embed: "Embedded player",
 };
 
 export interface Provider {
@@ -134,7 +136,7 @@ export function isValidTemplate(template: string): boolean {
 const MEDIA_FILE = /\.(?:m3u8|mp4|webm|m4v|mov|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
 
 /** Media files always play in Lurkle, whatever the provider's mode says. */
-export function playsInLurkle(mode: ProviderMode, url: string): boolean {
+export function isDirectStream(mode: ProviderMode, url: string): boolean {
   return mode === "stream" || MEDIA_FILE.test(new URL(url).pathname);
 }
 
@@ -165,7 +167,7 @@ export function bookSearchUrl(provider: Provider, query: string) {
   if (!title || provider.space !== "books" || provider.mode !== "link") return;
   try {
     const url = resolveTemplate(provider.url, { title, id: "", series: false });
-    if (!playsInLurkle(provider.mode, url)) return url;
+    if (!isDirectStream(provider.mode, url)) return url;
   } catch {
     // A direct book link can require an ISBN, work ID or author.
     return undefined;

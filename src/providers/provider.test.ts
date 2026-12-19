@@ -11,7 +11,7 @@ import {
   bookSearchUrl,
   combineProviders,
   isValidTemplate,
-  playsInLurkle,
+  isDirectStream,
   readingProviders,
   resolveTemplate,
   type Provider,
@@ -95,15 +95,15 @@ describe("resolveTemplate", () => {
   });
 });
 
-describe("playsInLurkle", () => {
+describe("isDirectStream", () => {
   it("plays streams and media files in place", () => {
-    expect(playsInLurkle("stream", "https://example.org/page")).toBe(true);
-    expect(playsInLurkle("link", "https://example.org/a/video.m3u8")).toBe(true);
-    expect(playsInLurkle("link", "https://example.org/song.MP3")).toBe(true);
+    expect(isDirectStream("stream", "https://example.org/page")).toBe(true);
+    expect(isDirectStream("link", "https://example.org/a/video.m3u8")).toBe(true);
+    expect(isDirectStream("link", "https://example.org/song.MP3")).toBe(true);
   });
 
   it("opens other links in a new tab", () => {
-    expect(playsInLurkle("link", "https://example.org/watch?file=video.mp4")).toBe(false);
+    expect(isDirectStream("link", "https://example.org/watch?file=video.mp4")).toBe(false);
   });
 });
 
@@ -138,6 +138,33 @@ describe("provider lists", () => {
     expect(readProviders(encodeBackup({ ...EMPTY, providers }, ["providers"]))).toEqual(providers);
   });
 
+  it("accepts embedded video players in lists and backups", () => {
+    const provider: Provider = {
+      space: "animeMovies",
+      name: "Test",
+      mode: "embed",
+      url: "https://example.org/{malId}",
+    };
+    const text = encodeBackup({ ...EMPTY, providers: [provider] }, ["providers"]);
+    expect(JSON.parse(text).providers[0]).toMatchObject({ mode: "External link", embed: true });
+    expect(readProviders(text)).toEqual([provider]);
+    expect(() => readProviders(text.replace("Anime movies", "Books"))).toThrow(/Provider 1/);
+  });
+  it("opts in per provider, including when mode is omitted", () => {
+    const entry = { space: "Series", name: "Example", url: "https://example.org/{episode}" };
+    const list = readProviders(
+      JSON.stringify([
+        entry,
+        { ...entry, embed: true },
+        { ...entry, mode: "External link", embed: true },
+        { ...entry, embed: false },
+      ]),
+    );
+    expect(list.map((p) => p.mode)).toEqual(["link", "embed", "embed", "link"]);
+    expect(() => readProviders(JSON.stringify([{ ...entry, embed: "true" }]))).toThrow(
+      /Provider 1/,
+    );
+  });
   it("reads a bare array with labels and the default mode", () => {
     expect(
       readProviders(

@@ -14,13 +14,26 @@ import a file, or follow a list someone else keeps.
 | `space` | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music` |
 | `name`  | Any text, shown in the menu                                                   |
 | `mode`  | `External link` (default) or `Direct stream`                                  |
+| `embed` | Optional boolean. Set to `true` for a movie, series or anime player page.     |
 | `url`   | An HTTPS address template                                                     |
 
 - **External link** opens the address in a new tab.
+- **Embedded player** loads a movie, series or anime player page in a sandboxed
+  frame. Use a trusted provider’s HTTPS embed URL. Some sites refuse framing or
+  need popups. Use **Open in a new tab** if the player fails.
 - **Direct stream** plays the address in Lurkle's player. Addresses ending in a media
   file, such as `.m3u8`, `.mp4` or `.mp3`, play in Lurkle whatever the mode says.
 - A **Music** Direct stream provider plays every song through its address instead of
   YouTube.
+
+For each compatible site, add `"embed": true` alongside its URL. You can omit
+`mode` or keep `"mode": "External link"`. Omit `embed` or use `false` to open a
+page in a new tab. In Settings, choose **Embedded player** for the same effect.
+Direct streams, Books and Music do not support `"embed": true`.
+
+Lurkle requests a screen wake lock while a direct video plays or an embedded
+player is visible. Cross-origin players can’t reliably report pauses or endings,
+so close the player when finished. The browser may deny the request.
 
 Use `Anime movies` and `Anime series` for different URL formats. Shared `Anime` entries
 apply to both. For films, `{episode}` resolves to 1 for hosts that treat a film as a single episode.

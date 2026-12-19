@@ -65,6 +65,7 @@
     {
       "space": "Anime series",
       "name": "Episode by AniList ID",
+      "embed": true,
       "mode": "External link",
       "url": "https://example.org/anime/{anilistId}/{episode}"
     },

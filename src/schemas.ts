@@ -4,7 +4,7 @@
 import * as v from "valibot";
 import { archiveId, bestIsbn, gutenbergId, standardEbooksId } from "./lib/bookIds";
 import { secure, webLink } from "./lib/url";
-import { isValidTemplate, PROVIDER_SPACES } from "./providers/provider";
+import { isValidTemplate, PROVIDER_SPACES, PROVIDER_MODES, canEmbed } from "./providers/provider";
 import { SERVICES } from "./settings/services";
 import { SPACES } from "./spaces";
 
@@ -118,12 +118,15 @@ export const TitleLink = v.object({
   url: httpsUrl,
 });
 
-export const Provider = v.object({
-  space: v.picklist(PROVIDER_SPACES),
-  name: text,
-  mode: v.picklist(["link", "stream"]),
-  url: v.pipe(v.string(), v.check(isValidTemplate)),
-});
+export const Provider = v.pipe(
+  v.object({
+    space: v.picklist(PROVIDER_SPACES),
+    name: text,
+    mode: v.picklist(PROVIDER_MODES),
+    url: v.pipe(v.string(), v.check(isValidTemplate)),
+  }),
+  v.check((p) => p.mode !== "embed" || canEmbed(p.space)),
+);
 
 // Optional values make every key optional in the inferred type, as at runtime.
 export const Keys = v.record(v.picklist(SERVICES.map(({ key }) => key)), v.optional(v.string()));

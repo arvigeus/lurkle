@@ -95,11 +95,24 @@ describe("player", () => {
     expect(now?.kind === "track" && now.url).toBe("https://m.example/Artist/Song%202");
   });
 
+  it("embeds a page for the selected provider", () => {
+    const p = player();
+    const url = "https://example.org/watch/123";
+    p.openProvider("Test", { space: "series", mode: "embed", name: "Site", url }, url);
+    flush();
+    expect(p.now()).toMatchObject({ kind: "video", embedded: true, url });
+  });
+
   it("plays one thing at a time", () => {
     const p = player();
     p.playTrack(queue[0], () => queue);
-    p.playVideo("Trailer", "https://v.example/a.m3u8", true);
+    p.openProvider(
+      "Trailer",
+      { space: "movies", name: "Example", mode: "embed", url: "https://v.example/a.m3u8" },
+      "https://v.example/a.m3u8",
+    );
     flush();
+    expect(p.now()).toMatchObject({ embedded: false });
     expect(playingName(p)).toBe("video");
     expect(p.currentKey()).toBeUndefined();
     p.stop();

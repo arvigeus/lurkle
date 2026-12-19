@@ -55,14 +55,14 @@ the reason).
 
 ## Providers and links
 
-| Capability                                                                                   | Class     | Status  | Notes                                                       |
-| -------------------------------------------------------------------------------------------- | --------- | ------- | ----------------------------------------------------------- |
-| URL templates with placeholders and `{kind:a\|b}`                                            | essential | done    | HTTPS only, no credentials, values encoded                  |
-| Movies, Series, Anime (shared or split), Books, Music; modes External link and Direct stream | essential | done    | Media file extensions always play directly                  |
-| Import and export providers in partial backups                                               | essential | done    | Select Playback providers in Export                         |
-| Subscribed provider list by URL, hourly refresh, keeps last copy                             | essential | built   | Own providers first, duplicates dropped                     |
-| Links for one title                                                                          | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
-| "Player page" mode alias, `.lurkle` files                                                    | obsolete  | dropped | Old names                                                   |
+| Capability                                                                                    | Class     | Status  | Notes                                                       |
+| --------------------------------------------------------------------------------------------- | --------- | ------- | ----------------------------------------------------------- |
+| URL templates with placeholders and `{kind:a\|b}`                                             | essential | done    | HTTPS only, no credentials, values encoded                  |
+| Movies, Series, Anime (shared or split), Books, Music; external, embedded and direct playback | essential | done    | Media file extensions always play directly                  |
+| Import and export providers in partial backups                                                | essential | done    | Select Playback providers in Export                         |
+| Subscribed provider list by URL, hourly refresh, keeps last copy                              | essential | built   | Own providers first, duplicates dropped                     |
+| Links for one title                                                                           | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
+| "Player page" mode alias, `.lurkle` files                                                     | obsolete  | dropped | Old names                                                   |
 
 ## Music
 
