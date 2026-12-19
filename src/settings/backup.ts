@@ -1,3 +1,4 @@
+import type { Entry } from "../games/library";
 import * as v from "valibot";
 import { ServiceError } from "../lib/http";
 import { secure } from "../lib/url";
@@ -15,6 +16,7 @@ export const SECTION_LABEL = {
   providerListUrl: "Provider list URL",
   favorites: "Favorites",
   links: "Title links",
+  games: "Game favorites and web links",
 } as const;
 export type BackupSection = keyof typeof SECTION_LABEL;
 export const SECTIONS = Object.keys(SECTION_LABEL) as BackupSection[];
@@ -35,9 +37,12 @@ const Backup = v.object({
   ),
   favorites: v.optional(v.array(schema.Favorite)),
   links: v.optional(v.array(schema.TitleLink)),
+  games: v.optional(schema.GameBookmarks),
 });
 
-type Library = Pick<Stored, "settings" | "providers" | "providerList" | "favorites" | "links">;
+type Library = Pick<Stored, "settings" | "providers" | "providerList" | "favorites" | "links"> & {
+  games?: Entry[];
+};
 
 export function encodeBackup(data: Library, sections: readonly BackupSection[] = SECTIONS): string {
   if (!sections.length) throw new ServiceError("Choose at least one section.");
@@ -48,6 +53,13 @@ export function encodeBackup(data: Library, sections: readonly BackupSection[] =
     providerListUrl: data.providerList?.url ?? null,
     favorites: data.favorites,
     links: data.links,
+    // Valibot strips all fields outside the bookmark schema, including ROM files.
+    games: sections.includes("games")
+      ? v.parse(
+          schema.GameBookmarks,
+          (data.games ?? []).filter((g) => g.favorite || g.url),
+        )
+      : undefined,
   };
   return (
     JSON.stringify(
@@ -89,5 +101,6 @@ export function readBackup(text: string, current: Pick<Library, "settings" | "pr
     changes.providerList = url === null ? null : { url, providers: [], updated: 0, checked: 0 };
   if (favorites) changes.favorites = favorites;
   if (links) changes.links = links;
+  if (parsed.output.games) changes.games = parsed.output.games;
   return { sections, changes };
 }

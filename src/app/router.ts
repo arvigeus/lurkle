@@ -15,6 +15,7 @@ export const Router = createRouter({
       ],
     },
     { path: "/music", component: lazy(() => import("../music/MusicSpace")) },
+    { path: "/games", component: lazy(() => import("../games/GamesSpace")) },
     {
       path: "/:space",
       matchFilters: { space: ["radio", "television"] },

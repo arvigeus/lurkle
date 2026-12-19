@@ -1,3 +1,4 @@
+import { readGames, restoreGames } from "../games/library";
 // Settings: keys, music playlist, providers, backup. Changes apply when saved.
 import {
   createMemo,
@@ -586,19 +587,30 @@ function ExportDialog(props: { onClose: () => void }) {
   const [selected, setSelected] = createSignal<readonly BackupSection[]>(SECTIONS);
   let body!: HTMLDivElement;
   const close = () => body.closest("dialog")?.close();
-  function exportFile() {
-    const text = encodeBackup(
-      {
-        settings: app.settings.settings(),
-        providers: app.settings.ownProviders(),
-        providerList: app.settings.providerList(),
-        favorites: app.favorites.all(),
-        links: app.links.all(),
-      },
-      selected(),
-    );
-    download("lurkle-backup.json", text, "application/json");
-    close();
+  const [exporting, setExporting] = createSignal(false);
+  async function exportFile() {
+    const sections = selected();
+    setExporting(true);
+    try {
+      const games = sections.includes("games") ? await readGames() : undefined;
+      const text = encodeBackup(
+        {
+          settings: app.settings.settings(),
+          providers: app.settings.ownProviders(),
+          providerList: app.settings.providerList(),
+          favorites: app.favorites.all(),
+          links: app.links.all(),
+          games,
+        },
+        sections,
+      );
+      download("lurkle-backup.json", text, "application/json");
+      close();
+    } catch {
+      app.notify("Couldn’t export the backup. Check browser storage and try again.");
+    } finally {
+      setExporting(false);
+    }
   }
   return (
     <Dialog title="Export backup" onClose={props.onClose}>
@@ -641,7 +653,7 @@ function ExportDialog(props: { onClose: () => void }) {
           <button
             class="btn btn-primary"
             type="button"
-            disabled={!selected().length}
+            disabled={!selected().length || exporting()}
             onClick={exportFile}
           >
             <Upload size={15} />
@@ -688,7 +700,9 @@ function BackupButtons(props: {
       });
       const warning = props.changed ? "\n\nUnsaved settings edits will be discarded." : "";
       if (!confirm("Replace these saved sections?\n\n" + summary.join("\n") + warning)) return;
-      await saveAll(changes);
+      const { games, ...other } = changes;
+      if (games) await restoreGames(games);
+      if (Object.keys(other).length) await saveAll(other);
       app.settings.reset(changes);
       if (changes.favorites) app.favorites.reset(changes.favorites);
       if (changes.links) app.links.reset(changes.links);

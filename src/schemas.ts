@@ -151,3 +151,34 @@ export const ProviderList = v.object({
 
 /** The last address of each space, such as "?genre=Drama", for its link in the header. */
 export const Remembered = v.record(v.picklist(SPACES), v.optional(v.string()));
+
+const gameDetails = {
+  title: v.pipe(text, v.trim(), v.nonEmpty()),
+  art: optionalHttps,
+};
+export const GameBookmarks = v.pipe(
+  v.array(
+    v.union([
+      v.object({
+        ...gameDetails,
+        id: v.pipe(text, v.uuid()),
+        system: v.literal("Web"),
+        icon: optionalHttps,
+        description: optionalText,
+        url: httpsUrl,
+        favorite: v.optional(v.boolean()),
+      }),
+      v.object({
+        ...gameDetails,
+        id: v.pipe(text, v.regex(/^[0-9a-f]{40}$/)),
+        system: v.pipe(
+          text,
+          v.nonEmpty(),
+          v.check((value) => value !== "Web"),
+        ),
+        favorite: v.literal(true),
+      }),
+    ]),
+  ),
+  v.check((games) => new Set(games.map((game) => game.id)).size === games.length),
+);

@@ -52,6 +52,32 @@ The same movie opens in Lurkle, with the links you chose. This works with
   </tr>
 </table>
 
+## Games
+
+Use **+** to import local games up to 1 GiB each. The system picker lists the
+formats for each EmulatorJS platform. Leave it on automatic for unique extensions
+like `.nds`, `.z64` or `.gg`. Choose the system for shared formats like `.bin`,
+`.iso`, `.d64` or `.zip`. Keep arcade sets zipped with their original filenames.
+For multi-track discs, use a supported single-file image or a ZIP with the cue
+sheet and tracks where supported. Large images need sufficient RAM and browser storage.
+
+Lurkle skips duplicate checksums and matches files locally against available
+libretro No-Intro catalogs. Other games appear under their filenames.
+If a core needs firmware, select your BIOS ZIP on the game page before playing.
+PSP and DOS open in a separate tab and require browser support for cross-origin
+isolation and shared memory. PSP also requires WebGL 2.
+Add web games by name and HTTPS URL. On save, the app sends the URL without
+its fragment to the Lurkle Worker to look up a preview image, icon and description.
+The link still works if the site provides no metadata. Game pages show libretro
+logos where available.
+
+The Games tab remembers the selected system and library filter.
+
+For offline play, start a ROM on each console while connected and let it finish loading.
+The production app caches EmulatorJS in this browser. Clearing site data or browser
+storage eviction can remove cached files and ROMs. Web games and the full catalog
+need a connection.
+
 ## Providers
 
 To watch a movie, Lurkle needs to know _where_. A **provider** is a URL
@@ -122,10 +148,13 @@ opens in a new tab and appears only on that movie or series.
 
 ### Private backups
 
-In **Settings → Services**, choose **Export**. All six sections start checked.
+In **Settings → Services**, choose **Export**. All seven sections start checked.
 Keep them all for a [full backup](docs/example-backup.json), or select just
 **Playback providers** to share your templates. The provider list URL is a
 separate choice. Save any edits before exporting.
+
+**Game favorites and web links** includes custom artwork URLs. ROMs and saves
+stay on the device. Reimport a matching ROM to play a restored favorite.
 
 **Keep full backups private.** API keys and private URLs appear in plain text.
 

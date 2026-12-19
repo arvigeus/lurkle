@@ -1,3 +1,4 @@
+import { cover, mergeGames } from "../games/library";
 import example from "../../docs/example-backup.json?raw";
 import { describe, expect, it } from "vite-plus/test";
 import { EMPTY, type Stored } from "../storage";
@@ -32,7 +33,28 @@ describe("backup", () => {
     updated: 123,
     checked: 456,
   };
-  const here = { ...data, providerList: list };
+  const web = {
+    id: "b80ac63e-1473-4ac0-aae9-6098fab35cdc",
+    title: "Test",
+    url: "https://example.org/play",
+    system: "Web",
+  };
+  const favorite = { id: "a".repeat(40), title: "Demo", system: "Game Boy", favorite: true };
+  const here = { ...data, providerList: list, games: [web, favorite] };
+  it("exports only favorites and links and never serializes ROMs", () => {
+    const file = new File(["test"], "demo.gb");
+    const local = { ...favorite, file };
+    const other = { ...local, id: "b".repeat(40), favorite: false };
+    const text = encodeBackup({ ...here, games: [web, local, other] }, ["games"]);
+    expect(JSON.parse(text).games).toEqual([web, favorite]);
+    const merged = mergeGames([local, other], []);
+    expect(merged.get(local.id)?.file).toBe(file);
+    expect(merged.get(local.id)?.favorite).toBe(false);
+    expect(mergeGames([other], here.games).size).toBe(3);
+    expect(cover(web)).toBe("https://example.org/favicon.ico");
+    expect(cover({ ...web, art: "https://example.org/a.png" })).toBe("https://example.org/a.png");
+  });
+
   it("exports all sections by default without device preferences or subscription cache", () => {
     const text = encodeBackup(here);
     expect(JSON.parse(text)).toEqual({
@@ -47,6 +69,7 @@ describe("backup", () => {
       ],
       favorites: data.favorites,
       links: data.links,
+      games: here.games,
     });
     const { sections, changes } = readBackup(text, EMPTY);
     expect(sections).toEqual(SECTIONS);
@@ -56,6 +79,7 @@ describe("backup", () => {
       providerList: { url: list.url, providers: [], updated: 0, checked: 0 },
       favorites: data.favorites,
       links: data.links,
+      games: here.games,
     });
   });
 
@@ -87,6 +111,7 @@ describe("backup", () => {
       providerList: null,
       favorites: [],
       links: [],
+      games: [],
     });
   });
   it("refuses empty selections and empty backups", () => {
@@ -94,6 +119,9 @@ describe("backup", () => {
     expect(() => readBackup('{"format":"lurkle.backup","version":2}', data)).toThrow(/section/);
   });
   it.each([
+    { games: [{ ...web, url: "javascript:alert(1)" }] },
+    { games: [{ ...web, art: "http://unsafe.example" }] },
+    { games: [web, web] },
     { version: 1 },
     { format: "lurkle.providers" },
     { providerListUrl: "http://unsafe.example" },

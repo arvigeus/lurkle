@@ -28,6 +28,14 @@
       "url": "https://www.themoviedb.org/movie/603"
     }
   ],
+  "games": [
+    {
+      "id": "b80ac63e-1473-4ac0-aae9-6098fab35cdc",
+      "title": "Example game",
+      "url": "https://example.org/play",
+      "system": "Web"
+    }
+  ],
   "providers": [
     {
       "space": "Series",

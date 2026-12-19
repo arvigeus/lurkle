@@ -1,4 +1,4 @@
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, createEffect, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Search from "@lucide/solid/icons/search";
 import SlidersHorizontal from "@lucide/solid/icons/sliders-horizontal";
@@ -30,7 +30,14 @@ export function Toolbar(props: {
   onCloseSearch?: () => void;
 }) {
   let input: HTMLInputElement | undefined;
-  const [open, setOpen] = createSignal(() => !!props.query);
+  const [open, setOpen] = createSignal(false);
+  // Address changes can open a search. Only Escape and Close should dismiss it.
+  createEffect(
+    () => props.query,
+    (query) => {
+      if (query) setOpen(true);
+    },
+  );
   // The box's text follows the address until the person types.
   const [draft, setDraft] = createSignal(() => props.query);
   let timer: ReturnType<typeof setTimeout> | undefined;

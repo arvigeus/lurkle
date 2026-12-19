@@ -99,7 +99,7 @@ the reason).
 | Music playlist                                                   | essential | done    |                                                              |
 | Streaming region                                                 | essential | built   | The browser's country, or the one chosen on the Services tab |
 | Provider editor                                                  | essential | done    |                                                              |
-| Private backup export and import                                 | useful    | built   | Choose any of six sections, all selected by default          |
+| Private backup export and import                                 | useful    | built   | Choose any of seven sections, all selected by default        |
 | Clear all                                                        | essential | built   |                                                              |
 | Storage unavailable or corrupted: defaults and a notice          | essential | done    | Each stored value is validated on read                       |
 | Migrations of older settings                                     | obsolete  | dropped | No legacy storage compatibility                              |

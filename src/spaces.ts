@@ -1,5 +1,13 @@
-// The six spaces of the app. Each has an address, such as /movies.
-export const SPACES = ["movies", "series", "music", "books", "radio", "television"] as const;
+// The spaces of the app. Each has an address, such as /movies.
+export const SPACES = [
+  "movies",
+  "series",
+  "music",
+  "books",
+  "radio",
+  "television",
+  "games",
+] as const;
 export type Space = (typeof SPACES)[number];
 
 /** Spaces whose items open a title page. */
@@ -16,6 +24,7 @@ export const SPACE_LABEL: Record<Space, string> = {
   books: "Books",
   radio: "Radio",
   television: "Television",
+  games: "Games",
 };
 
 export const isSpace = (value: string | undefined): value is Space =>

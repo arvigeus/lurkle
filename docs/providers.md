@@ -116,7 +116,9 @@ In Settings → Services → Export, select only Playback providers to make a fi
 [example-providers.json](example-providers.json) is a longer example. Settings → Services →
 Import replaces the selected backup sections after confirmation. A providers-only backup
 replaces your own templates and leaves the subscription and other settings alone.
-See [example-backup.json](example-backup.json) for all six sections. Imports require
+The games section replaces game favorites and web links, including custom artwork URLs.
+ROM files and saves stay on the device. Omitting games leaves the library unchanged.
+See [example-backup.json](example-backup.json) for all seven sections. Imports require
 `lurkle.backup` version 2 and reject the entire file if any section is invalid.
 
 ## Provider lists

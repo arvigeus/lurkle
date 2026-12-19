@@ -1,3 +1,4 @@
+import Gamepad2 from "@lucide/solid/icons/gamepad-2";
 import { lazy, Loading, onSettled, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import BookOpen from "@lucide/solid/icons/book-open";
@@ -22,6 +23,7 @@ const ICONS: Record<Space, typeof Music> = {
   books: BookOpen,
   radio: BoomBox,
   television: Tv,
+  games: Gamepad2,
 };
 
 /** Check the subscribed provider list this often; it reloads once an hour old. */
