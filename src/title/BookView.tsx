@@ -15,6 +15,10 @@ export default function BookView(props: { book: Book }) {
   createEffect(
     () => props.book,
     (book) => {
+      if (book.id.startsWith("manga-")) {
+        setIds({});
+        return;
+      }
       const controller = new AbortController();
       setIds({});
       void otherEditionIds(book, controller.signal).then((found) => {
@@ -23,7 +27,12 @@ export default function BookView(props: { book: Book }) {
       return () => controller.abort();
     },
   );
-  const details = createFetch((signal) => bookDetails(props.book.id, signal));
+  const details = createFetch(async (signal) => {
+    const id = props.book.id;
+    return id.startsWith("manga-")
+      ? (await import("../sources/anilist")).mangaDetails(id, signal)
+      : bookDetails(id, signal);
+  });
   const tabs = () => bookTabs(props.book);
   const tab = () => tabs().find((t) => t === address.tab()) ?? "overview";
   return (

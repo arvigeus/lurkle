@@ -7,7 +7,7 @@ interface Episode {
 }
 
 export function providerSpaceOf(item: Title | Book): ProviderSpace {
-  if (item.kind === "book") return "books";
+  if (item.kind === "book") return item.id.startsWith("manga-") ? "manga" : "books";
   return item.ref.source === "anime"
     ? item.space === "movies"
       ? "animeMovies"
@@ -24,6 +24,7 @@ export function templateValues(
     return {
       title: item.name,
       id: item.id,
+      anilistId: item.id.startsWith("manga-") ? Number(item.id.slice(6)) : undefined,
       series: false,
       isbn: item.isbn,
       archiveId: item.archiveId,

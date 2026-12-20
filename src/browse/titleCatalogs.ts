@@ -24,14 +24,22 @@ export interface TitleSelection {
   anime: boolean;
   /** Books can keep to the Internet Archive's public scans. */
   archive: boolean;
+  manga: boolean;
   query: string;
   filters: Filters;
 }
 
-export type TitleCatalog = "tmdb" | "omdb" | "cinemeta" | "tvmaze" | "anime" | "openlibrary";
+export type TitleCatalog =
+  | "tmdb"
+  | "omdb"
+  | "cinemeta"
+  | "tvmaze"
+  | "anime"
+  | "openlibrary"
+  | "manga";
 
 export function catalogOf(s: Omit<TitleSelection, "filters">, keys: Keys): TitleCatalog {
-  if (s.space === "books") return "openlibrary";
+  if (s.space === "books") return s.manga ? "manga" : "openlibrary";
   if (s.anime) return "anime";
   if (keys.tmdb) return "tmdb";
   if (s.query && keys.omdb) return "omdb";
@@ -71,13 +79,20 @@ export function titleFields(
         select("sort", "Order", fromRecord(BOOK_SORTS), "Relevance"),
         ...yearFields(1),
       ];
+    case "manga":
     case "anime":
       return [
         select("genre", "Genre", choices(ANIME_GENRES)),
         ...yearFields(1900),
         rating,
-        select("season", "Season", fromRecord(ANIME_SEASONS)),
-        select("status", "Status", fromRecord(ANIME_STATUS)),
+        ...(catalog === "anime" ? [select("season", "Season", fromRecord(ANIME_SEASONS))] : []),
+        select(
+          "status",
+          "Status",
+          fromRecord(
+            catalog === "manga" ? { ...ANIME_STATUS, RELEASING: "Publishing" } : ANIME_STATUS,
+          ),
+        ),
         sortField({ ...SORTS, rating: "Highest score", votes: "Most listed" }),
       ];
     case "omdb":
@@ -144,6 +159,8 @@ export async function browseTitles(
   notify: (message: string) => void,
 ): Promise<Page<Title | Book>> {
   const { space, query, filters } = s;
+  if (space === "books" && s.manga)
+    return (await import("../sources/anilist")).browseManga(query, page, filters, signal);
   if (space === "books")
     return (await import("../sources/openlibrary")).browseBooks(
       query,

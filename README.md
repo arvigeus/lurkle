@@ -94,6 +94,10 @@ Choose how each provider opens.
 
 ### Books
 
+Choose **Manga** in the Books heading to browse AniList without an API key.
+Filter by genre, year, score or publication status. Add **Manga** external links
+for the **Read** and **Search on…** menus.
+
 The **Read** menu includes Open Library and, when available, Internet Archive
 scans, Project Gutenberg and Standard Ebooks. Add external links for other
 services.

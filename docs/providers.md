@@ -9,15 +9,15 @@ import a file, or follow a list someone else keeps.
 
 ## A provider
 
-| Field       | Values                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `space`     | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music`, `Games` |
-| `name`      | Any text, shown in the menu                                                            |
-| `mode`      | `External link` (default), `Direct stream`, or a [game mode](#game-providers)          |
-| `platforms` | Games only. Optional list of system names from Settings.                               |
-| `sandbox`   | Optional boolean. Defaults to `true`. Only disable for trusted embedded players.       |
-| `embed`     | Optional boolean. Set to `true` for a movie, series or anime player page.              |
-| `url`       | An HTTPS address template                                                              |
+| Field       | Values                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `space`     | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Manga`, `Music`, `Games` |
+| `name`      | Any text, shown in the menu                                                                     |
+| `mode`      | `External link` (default), `Direct stream`, or a [game mode](#game-providers)                   |
+| `platforms` | Games only. Optional list of system names from Settings.                                        |
+| `sandbox`   | Optional boolean. Defaults to `true`. Only disable for trusted embedded players.                |
+| `embed`     | Optional boolean. Set to `true` for a movie, series or anime player page.                       |
+| `url`       | An HTTPS address template                                                                       |
 
 - **External link** opens the address in a new tab.
 - **Embedded player** loads a movie, series or anime player page inside Lurkle.
@@ -30,7 +30,7 @@ import a file, or follow a list someone else keeps.
 For each compatible site, add `"embed": true` alongside its URL. You can omit
 `mode` or keep `"mode": "External link"`. Omit `embed` or use `false` to open a
 page in a new tab. In Settings, choose **Embedded player** for the same effect.
-Direct streams, Books, Games and Music do not support `"embed": true`.
+Direct streams, Books, Manga, Games and Music do not support `"embed": true`.
 
 Embedded pages start sandboxed by default. If a trusted player rejects the sandbox,
 uncheck **Sandbox player** in Settings or add `"sandbox": false` beside `"embed": true`.
@@ -126,7 +126,7 @@ copy for offline play.
 
 ## Searching for books
 
-Books search lists only configured external links that work with just the search text.
+Books and Manga each list only configured external links that work with just the search text.
 Choosing one immediately opens the search in a new tab. Use
 `{title}` or `{isbn|title}` in the template. The latter uses the ISBN on a book
 page when available and falls back to the typed words in search. A template that
@@ -144,14 +144,14 @@ For game-specific values such as `{year}`, `{slug}`, `{sha1}` and `{core}`, see
 | `{imdbId}`           | IMDb ID, such as `tt0133093`            | Movies, Series        |
 | `{tmdbId}`           | TMDB ID                                 | Movies, Series        |
 | `{malId}`            | MyAnimeList ID                          | Anime                 |
-| `{anilistId}`        | AniList ID                              | Anime                 |
+| `{anilistId}`        | AniList ID                              | Anime, Manga          |
 | `{season}`           | Season number                           | Series, Anime         |
 | `{episode}`          | Episode number                          | Series, Anime         |
 | `{isbn}`             | ISBN                                    | Books                 |
 | `{archiveId}`        | Internet Archive identifier             | Books                 |
 | `{gutenbergId}`      | Project Gutenberg number                | Books                 |
 | `{standardEbooksId}` | Standard Ebooks path                    | Books                 |
-| `{artist}`           | The book's author, or the song's artist | Books, Music          |
+| `{artist}`           | The book's author, or the song's artist | Books, Manga, Music   |
 | `{kind:a\|b}`        | `a` for movies, `b` for series          | Movies, Series, Anime |
 
 Use `{isbn|title}` to try the ISBN first and then the title. Every alternative must

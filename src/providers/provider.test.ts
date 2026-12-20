@@ -304,3 +304,17 @@ it("matches shared and specific anime providers and fills movie episode one", ()
     ).toBe("https://example.org/42/" + (item === movie ? 1 : 7));
   }
 });
+
+it("keeps manga readers separate from book searches and exposes the AniList ID", () => {
+  const [reader] = readProviders(
+    JSON.stringify([
+      { space: "Manga", name: "Reader", url: "https://example.org/search?q={title}" },
+    ]),
+  );
+  const manga = { kind: "book", space: "books", id: "manga-30002", name: "Berserk" } as const;
+  expect(providerSpaceOf(manga)).toBe("manga");
+  expect(templateValues(manga, {}, {}).anilistId).toBe(30002);
+  expect(bookSearchProviders([reader!])).toEqual([]);
+  expect(bookSearchProviders([reader!], "manga")).toEqual([reader]);
+  expect(bookSearchUrl(reader!, "A & B")).toBe("https://example.org/search?q=A%20%26%20B");
+});

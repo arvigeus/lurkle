@@ -25,11 +25,14 @@ import { Toolbar } from "./Toolbar";
 
 const FilterDialog = lazy(() => import("./FilterDialog"));
 
-/** The second catalog each space offers in its heading, by its `catalog` address value. */
-const OTHER_CATALOG: Record<TitleSpace, { value: string; label: string }> = {
-  movies: { value: "anime", label: "Anime" },
-  series: { value: "anime", label: "Anime" },
-  books: { value: "archive", label: "Internet Archive" },
+/** The alternate catalogs each space offers in its heading, by its `catalog` address value. */
+const OTHER_CATALOGS: Record<TitleSpace, { value: string; label: string }[]> = {
+  movies: [{ value: "anime", label: "Anime" }],
+  series: [{ value: "anime", label: "Anime" }],
+  books: [
+    { value: "archive", label: "Internet Archive" },
+    { value: "manga", label: "Manga" },
+  ],
 };
 
 export default function TitleSpace(props: RouteSectionProps) {
@@ -44,14 +47,21 @@ export default function TitleSpace(props: RouteSectionProps) {
   // The route only matches title spaces; the fallback keeps the type honest.
   const space = (): TitleSpace => (isTitleSpace(params.space) ? params.space : "movies");
   const favorites = () => param(search, "view") === "favorites";
+  const other = () => OTHER_CATALOGS[space()].find((c) => c.value === param(search, "catalog"));
   const searchingBooks = () => space() === "books" && !favorites();
   const destinations = createMemo(() =>
-    searchingBooks() ? bookSearchProviders(app.settings.providers()) : [],
+    searchingBooks()
+      ? bookSearchProviders(
+          app.settings.providers(),
+          other()?.value === "manga" ? "manga" : "books",
+        )
+      : [],
   );
   const base = createMemo(
     () => ({
       space: space(),
       anime: isFilmSpace(space()) && param(search, "catalog") === "anime",
+      manga: other()?.value === "manga",
       archive: space() === "books" && param(search, "catalog") === "archive",
       query: param(search, "q"),
     }),
@@ -88,8 +98,8 @@ export default function TitleSpace(props: RouteSectionProps) {
     scroller?.scrollTo({ top: 0 });
   });
 
-  const other = () => base().anime || base().archive;
-  const noun = () => (base().anime ? "anime" : SPACE_LABEL[space()].toLowerCase());
+  const noun = () =>
+    base().manga ? "manga" : base().anime ? "anime" : SPACE_LABEL[space()].toLowerCase();
 
   return (
     <div class="absolute inset-0 flex flex-col">
@@ -100,9 +110,7 @@ export default function TitleSpace(props: RouteSectionProps) {
               {/* The text shows the chosen catalog; the invisible select over it sizes to that
                   text, not to its longest option, so the arrow stays beside the name. */}
               <label class="relative inline-flex items-center gap-1.5 rounded-control has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-accent">
-                <span aria-hidden="true">
-                  {other() ? OTHER_CATALOG[space()].label : SPACE_LABEL[space()]}
-                </span>
+                <span aria-hidden="true">{other()?.label ?? SPACE_LABEL[space()]}</span>
                 <ChevronDown size={22} class="text-muted" aria-hidden="true" />
                 <select
                   aria-label={SPACE_LABEL[space()] + " catalog"}
@@ -114,13 +122,17 @@ export default function TitleSpace(props: RouteSectionProps) {
                   <option value="" selected={!other()} class="bg-panel text-base">
                     {SPACE_LABEL[space()]}
                   </option>
-                  <option
-                    value={OTHER_CATALOG[space()].value}
-                    selected={other()}
-                    class="bg-panel text-base"
-                  >
-                    {OTHER_CATALOG[space()].label}
-                  </option>
+                  <For each={OTHER_CATALOGS[space()]}>
+                    {(catalog) => (
+                      <option
+                        value={catalog.value}
+                        selected={other() === catalog}
+                        class="bg-panel text-base"
+                      >
+                        {catalog.label}
+                      </option>
+                    )}
+                  </For>
                 </select>
               </label>
             </Show>

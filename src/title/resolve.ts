@@ -45,6 +45,10 @@ export async function resolveTitle(
 ): Promise<Resolved> {
   // Each catalog's code loads when a page needs it.
   if (space === "books") {
+    if (/^manga-[1-9]\d*$/.test(slug)) {
+      const manga = await (await import("../sources/anilist")).mangaDetails(slug, signal);
+      return { kind: "found", item: manga.book };
+    }
     const { bookById, workOfEdition } = await import("../sources/openlibrary");
     if (/^OL\d+W$/.test(slug)) {
       const book = await bookById(slug, signal, language);

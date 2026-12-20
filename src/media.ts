@@ -42,7 +42,7 @@ export interface Title extends ExternalIds {
 export interface Book {
   kind: "book";
   space: "books";
-  /** Open Library work, such as OL45804W. */
+  /** Open Library work (OL45804W) or AniList manga (manga-30002). */
   id: string;
   name: string;
   author?: string;

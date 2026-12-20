@@ -57,7 +57,7 @@ const Title = v.object({
 const Book = v.object({
   kind: v.literal("book"),
   space: v.literal("books"),
-  id: v.pipe(v.string(), v.regex(/^OL\d+W$/)),
+  id: v.pipe(v.string(), v.regex(/^(?:OL\d+W|manga-[1-9]\d*)$/)),
   name: text,
   author: optionalText,
   authorKey: optionalText,

@@ -4,7 +4,7 @@ import type { StaffProfile } from "./staffProfile";
 import { postJson, ServiceError } from "../lib/http";
 import { joinInfo, plainText } from "../lib/text";
 import { youtubeVideo } from "../lib/url";
-import type { Title } from "../media";
+import type { Book, Title } from "../media";
 import type { Filters, Page, TitleDetails } from "./types";
 
 const API = "https://graphql.anilist.co";
@@ -74,6 +74,82 @@ const SORTS: Record<string, string> = {
   oldest: "START_DATE",
 };
 
+function listVariables(query: string, f: Filters) {
+  const minScore = Number(f.rating);
+  return {
+    status: f.status || undefined,
+    search: query || undefined,
+    genre: f.genre || undefined,
+    // FuzzyDateInt is YYYYMMDD; the bounds are exclusive.
+    after: f.minYear ? (Number(f.minYear) - 1) * 10000 + 1231 : undefined,
+    before: f.maxYear ? (Number(f.maxYear) + 1) * 10000 + 101 : undefined,
+    minScore: minScore > 0 ? Math.min(99, Math.ceil(minScore * 10) - 1) : undefined,
+    sort: [SORTS[f.sort ?? ""] ?? (query ? "SEARCH_MATCH" : "POPULARITY_DESC")],
+  };
+}
+
+interface Manga extends Media {
+  staff: { edges: { role: string; node: { name: { full: string } } }[] };
+  chapters?: number | null;
+  volumes?: number | null;
+  status?: string;
+}
+const MANGA_FIELDS = `id title{english romaji} coverImage{large} startDate{year} siteUrl
+ staff(perPage:5,sort:RELEVANCE){edges{role node{name{full}}}}`;
+function mangaBook(x: Manga): Book {
+  const creators = x.staff.edges.filter((e) => /story|art|author|illustrat/i.test(e.role));
+  return {
+    kind: "book",
+    space: "books",
+    id: "manga-" + x.id,
+    name: x.title.english || x.title.romaji,
+    art: x.coverImage?.large,
+    year: x.startDate?.year?.toString(),
+    link: x.siteUrl,
+    author: [...new Set(creators.map((e) => e.node.name.full))].join(", ") || undefined,
+  };
+}
+
+export async function browseManga(
+  query: string,
+  page: number,
+  f: Filters,
+  signal: AbortSignal,
+): Promise<Page<Book>> {
+  const { Page } = await graphql<{ Page: { pageInfo: { hasNextPage: boolean }; media: Manga[] } }>(
+    `query($page:Int!,$search:String,$genre:String,$status:MediaStatus,$after:FuzzyDateInt,$before:FuzzyDateInt,$minScore:Int,$sort:[MediaSort]){
+ Page(page:$page,perPage:24){pageInfo{hasNextPage}
+ media(type:MANGA,format:MANGA,isAdult:false,search:$search,genre:$genre,status:$status,
+ startDate_greater:$after,startDate_lesser:$before,averageScore_greater:$minScore,sort:$sort){${MANGA_FIELDS}}}}`,
+    { page, ...listVariables(query, f) },
+    signal,
+  );
+  return {
+    items: Page.media.map(mangaBook),
+    next: Page.pageInfo.hasNextPage ? page + 1 : undefined,
+  };
+}
+
+export async function mangaDetails(id: string, signal: AbortSignal) {
+  const { Media: x } = await graphql<{ Media: Manga | null }>(
+    `query($id:Int!){
+ Media(id:$id,type:MANGA,format:MANGA,isAdult:false){${MANGA_FIELDS} description(asHtml:false) genres averageScore status chapters volumes}}`,
+    { id: Number(id.slice(6)) },
+    signal,
+  );
+  if (!x) throw new ServiceError("AniList doesn’t list this manga.");
+  return {
+    book: mangaBook(x),
+    overview: plainText(x.description),
+    genres: x.genres,
+    gallery: [],
+    chapters: x.chapters ?? undefined,
+    volumes: x.volumes ?? undefined,
+    score: x.averageScore ? x.averageScore / 10 : undefined,
+    status: x.status === "RELEASING" ? "Publishing" : x.status?.toLowerCase().replaceAll("_", " "),
+  };
+}
+
 export async function browseAnilist(
   space: "movies" | "series",
   query: string,
@@ -81,21 +157,13 @@ export async function browseAnilist(
   f: Filters,
   signal: AbortSignal,
 ): Promise<Page<Title>> {
-  const minScore = Number(f.rating);
   const data = await graphql<{ Page: { pageInfo: { hasNextPage: boolean }; media: Media[] } }>(
     LIST_QUERY,
     {
       page,
       format: space === "movies" ? "MOVIE" : "TV",
       season: f.season || undefined,
-      status: f.status || undefined,
-      search: query || undefined,
-      genre: f.genre || undefined,
-      // FuzzyDateInt is YYYYMMDD; the bounds are exclusive.
-      after: f.minYear ? (Number(f.minYear) - 1) * 10000 + 1231 : undefined,
-      before: f.maxYear ? (Number(f.maxYear) + 1) * 10000 + 101 : undefined,
-      minScore: minScore > 0 ? Math.min(99, Math.ceil(minScore * 10) - 1) : undefined,
-      sort: [SORTS[f.sort ?? ""] ?? (query ? "SEARCH_MATCH" : "POPULARITY_DESC")],
+      ...listVariables(query, f),
     },
     signal,
   );

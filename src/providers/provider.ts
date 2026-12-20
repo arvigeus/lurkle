@@ -11,6 +11,7 @@ export const PROVIDER_SPACES = [
   "animeMovies",
   "animeSeries",
   "books",
+  "manga",
   "music",
   "games",
 ] as const;
@@ -22,6 +23,7 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   animeMovies: "Anime movies",
   animeSeries: "Anime series",
   books: "Books",
+  manga: "Manga",
   music: "Music",
   games: "Games",
 };
@@ -29,7 +31,7 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
 export const PROVIDER_MODES = ["link", "stream", "embed", "rom", "romm", "rommLocal"] as const;
 export type ProviderMode = (typeof PROVIDER_MODES)[number];
 export const canEmbed = (space: ProviderSpace) =>
-  space !== "books" && space !== "music" && space !== "games";
+  space !== "books" && space !== "manga" && space !== "music" && space !== "games";
 export const MODE_LABEL: Record<ProviderMode, string> = {
   link: "External link",
   stream: "Direct stream",
@@ -236,7 +238,12 @@ const standardEbooks: Provider = {
 /** Search has free text only. Leave identifiers blank so {isbn|title} falls back to title. */
 export function bookSearchUrl(provider: Provider, query: string) {
   const title = query.trim();
-  if (!title || provider.space !== "books" || provider.mode !== "link") return;
+  if (
+    !title ||
+    (provider.space !== "books" && provider.space !== "manga") ||
+    provider.mode !== "link"
+  )
+    return;
   try {
     const url = resolveTemplate(provider.url, { title, id: "", series: false });
     if (!isDirectStream(provider.mode, url)) return url;
@@ -246,9 +253,10 @@ export function bookSearchUrl(provider: Provider, query: string) {
   }
 }
 
-export function bookSearchProviders(providers: Provider[]) {
+export function bookSearchProviders(providers: Provider[], space: "books" | "manga" = "books") {
   const available = providers.filter(
-    (p) => /\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url) && bookSearchUrl(p, "test"),
+    (p) =>
+      p.space === space && /\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url) && bookSearchUrl(p, "test"),
   );
   return combineProviders(available);
 }

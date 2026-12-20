@@ -12,6 +12,12 @@ import { Section } from "../ui/Status";
 import { People } from "./Credits";
 import { Fact, PROSE } from "./parts";
 
+type ReadingDetails = BookDetails & {
+  status?: string;
+  chapters?: number;
+  volumes?: number;
+  score?: number;
+};
 export type BookTab = "overview" | "author" | "editions";
 export const BOOK_TAB_LABEL: Record<BookTab, string> = {
   overview: "Overview",
@@ -19,9 +25,13 @@ export const BOOK_TAB_LABEL: Record<BookTab, string> = {
   editions: "Editions",
 };
 export const bookTabs = (book: Book): BookTab[] =>
-  book.authorKey ? ["overview", "author", "editions"] : ["overview", "editions"];
+  book.id.startsWith("manga-")
+    ? ["overview"]
+    : book.authorKey
+      ? ["overview", "author", "editions"]
+      : ["overview", "editions"];
 
-export function BookTabContent(props: { tab: BookTab; book: Book; details: () => BookDetails }) {
+export function BookTabContent(props: { tab: BookTab; book: Book; details: () => ReadingDetails }) {
   return (
     // A boundary per tab: a new tab shows its own loading state instead of holding the last one.
     <Switch>
@@ -46,19 +56,23 @@ export function BookTabContent(props: { tab: BookTab; book: Book; details: () =>
   );
 }
 
-function Overview(props: { book: Book; details: () => BookDetails }) {
+function Overview(props: { book: Book; details: () => ReadingDetails }) {
   const details = () => props.details();
   const [shown, setShown] = createSignal<number>();
   return (
     <div class="grid gap-4">
       <Show
         when={details().overview}
-        fallback={<p class="text-muted">Open Library has no description of this book.</p>}
+        fallback={<p class="text-muted">No description available.</p>}
       >
         <p class={PROSE}>{details().overview}</p>
       </Show>
       <dl>
         <Fact label="Author" value={props.book.author} />
+        <Fact label="Status" value={details().status} />
+        <Fact label="Chapters" value={details().chapters?.toString()} />
+        <Fact label="Volumes" value={details().volumes?.toString()} />
+        <Fact label="Score" value={details().score ? details().score + " / 10" : undefined} />
         <Fact label="ISBN" value={props.book.isbn} />
       </dl>
       <Show when={details().gallery.length > 1}>
