@@ -23,6 +23,18 @@ export const SERVICES = [
     hint: "API key",
     page: "https://www.opensubtitles.com/en/consumers",
   },
+  {
+    key: "igdbClientId",
+    name: "IGDB client ID",
+    hint: "Twitch client ID",
+    page: "https://dev.twitch.tv/console/apps",
+  },
+  {
+    key: "igdbClientSecret",
+    name: "IGDB secret",
+    hint: "Twitch client secret",
+    page: "https://dev.twitch.tv/console/apps",
+  },
 ] as const;
 
 export type ServiceKey = (typeof SERVICES)[number]["key"];

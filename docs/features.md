@@ -11,26 +11,26 @@ the reason).
 
 ## Spaces and browsing
 
-| Capability                                                  | Class      | Status  | Notes                                                                                       |
-| ----------------------------------------------------------- | ---------- | ------- | ------------------------------------------------------------------------------------------- |
-| Six spaces: Movies, Series, Music, Books, Radio, Television | essential  | done    | One route each, `/movies` … `/television`. `/` opens Movies                                 |
-| Movies without a key: Cinemeta popular list and search      | essential  | done    | Carries IMDb IDs that providers need                                                        |
-| Series without a key: TVmaze list and search                | essential  | done    | TVmaze pages are ranges of 250 IDs with gaps                                                |
-| Movies and Series with a TMDB key: discover and search      | essential  | built   | v4 token as a bearer header, v3 key as `api_key`                                            |
-| Search with an OMDb key when there is no TMDB key           | useful     | built   | Also answers when TMDB fails                                                                |
-| Anime catalog for Movies and Series: AniList                | essential  | done    | Chosen per space, remembered                                                                |
-| Anime from MyAnimeList's official API with a client ID      | useful     | built   | Through `/api/mal`; only for selections it can answer                                       |
-| Books: Open Library search, filters, public scans           | essential  | done    | Heading switches between all books and Internet Archive scans; "Read scan" in the Read menu |
-| Author tab: biography and works as a grid                   | improved   | done    | The author's 60 most published works                                                        |
-| Filters per catalog, with sort                              | essential  | done    | Fields depend on the catalog in use                                                         |
-| Country picker in the toolbar                               | improved   | done    | Music: chart country. Series: country of origin with TVmaze or TMDB (TMDB untried)          |
-| Filters, search and catalog choice in the address           | improved   | done    | Legacy kept them in memory and IndexedDB; the address makes Back and sharing work           |
-| Last filters of each space remembered                       | useful     | done    | The space links in the header carry them                                                    |
-| Infinite scroll, with a bound on empty pages                | essential  | done    | Client-side filters can empty whole pages: 4 load by themselves, then "Keep searching"      |
-| Favorites view per space, with search                       | essential  | done    |                                                                                             |
-| Hover text on cards (genres, rating, synopsis)              | useful     | done    |                                                                                             |
-| GPUI canvas renderer                                        | obsolete   | dropped | 3.4 MB optional renderer, invisible to assistive technology                                 |
-| Global request progress bar                                 | incidental | dropped | Replaced by loading states where the wait happens                                           |
+| Capability                                                           | Class      | Status  | Notes                                                                                       |
+| -------------------------------------------------------------------- | ---------- | ------- | ------------------------------------------------------------------------------------------- |
+| Seven spaces: Movies, Series, Music, Books, Radio, Television, Games | essential  | done    | One route each, `/movies` … `/games`. `/` opens Movies                                      |
+| Movies without a key: Cinemeta popular list and search               | essential  | done    | Carries IMDb IDs that providers need                                                        |
+| Series without a key: TVmaze list and search                         | essential  | done    | TVmaze pages are ranges of 250 IDs with gaps                                                |
+| Movies and Series with a TMDB key: discover and search               | essential  | built   | v4 token as a bearer header, v3 key as `api_key`                                            |
+| Search with an OMDb key when there is no TMDB key                    | useful     | built   | Also answers when TMDB fails                                                                |
+| Anime catalog for Movies and Series: AniList                         | essential  | done    | Chosen per space, remembered                                                                |
+| Anime from MyAnimeList's official API with a client ID               | useful     | built   | Through `/api/mal`; only for selections it can answer                                       |
+| Books: Open Library search, filters, public scans                    | essential  | done    | Heading switches between all books and Internet Archive scans; "Read scan" in the Read menu |
+| Author tab: biography and works as a grid                            | improved   | done    | The author's 60 most published works                                                        |
+| Filters per catalog, with sort                                       | essential  | done    | Fields depend on the catalog in use                                                         |
+| Country picker in the toolbar                                        | improved   | done    | Music: chart country. Series: country of origin with TVmaze or TMDB (TMDB untried)          |
+| Filters, search and catalog choice in the address                    | improved   | done    | Legacy kept them in memory and IndexedDB; the address makes Back and sharing work           |
+| Last filters of each space remembered                                | useful     | done    | The space links in the header carry them                                                    |
+| Infinite scroll, with a bound on empty pages                         | essential  | done    | Client-side filters can empty whole pages: 4 load by themselves, then "Keep searching"      |
+| Favorites view per space, with search                                | essential  | done    |                                                                                             |
+| Hover text on cards (genres, rating, synopsis)                       | useful     | done    |                                                                                             |
+| GPUI canvas renderer                                                 | obsolete   | dropped | 3.4 MB optional renderer, invisible to assistive technology                                 |
+| Global request progress bar                                          | incidental | dropped | Replaced by loading states where the wait happens                                           |
 
 ## Title pages (movies, series, books)
 
@@ -63,6 +63,18 @@ the reason).
 | Subscribed provider list by URL, hourly refresh, keeps last copy                              | essential | built   | Own providers first, duplicates dropped                     |
 | Links for one title                                                                           | essential | done    | Match by catalog key, TMDB or IMDb ID; anime by MAL ID only |
 | "Player page" mode alias, `.lurkle` files                                                     | obsolete  | dropped | Old names                                                   |
+
+## Games
+
+| Capability                  | Class     | Status | Notes                                                                |
+| --------------------------- | --------- | ------ | -------------------------------------------------------------------- |
+| Catalog, search and filters | essential | done   | Libretro releases, system, installation, region and language         |
+| Game overview and Setup     | essential | done   | Hasheous lookup, artwork, file formats and firmware guidance         |
+| IGDB enrichment             | useful    | built  | Optional Twitch credentials for details, screenshots and video links |
+| Local ROMs and firmware     | essential | built  | EmulatorJS, separate BIOS storage per system and offline caching     |
+| Web games                   | useful    | built  | HTTPS bookmarks with optional previews                               |
+| Play menu                   | essential | done   | Import a ROM or select a matching game provider                      |
+| RomM and direct downloads   | useful    | built  | Remote lookup and temporary files, tested with mocked responses      |
 
 ## Music
 

@@ -38,7 +38,7 @@ export async function gameMetadata(request: Request) {
         await page.body?.cancel();
         return privateJson({});
       }
-      return privateJson(await preview(page, url));
+      return privateJson(await preview(page, url, signal));
     }
   } catch {
     // A missing preview should never prevent saving a bookmark.
@@ -46,7 +46,8 @@ export async function gameMetadata(request: Request) {
   return privateJson({});
 }
 
-async function preview(page: Response, base: URL) {
+async function preview(page: Response, base: URL, signal: AbortSignal) {
+  let manifest: URL | undefined;
   const tags = new Map<string, string>();
   let icon: string | undefined;
   let done = false;
@@ -60,6 +61,8 @@ async function preview(page: Response, base: URL) {
     })
     .on("link", {
       element(el) {
+        if (el.getAttribute("rel")?.toLowerCase() === "manifest")
+          manifest ??= publicAddress(el.getAttribute("href"), base);
         if (/\bicon\b/i.test(el.getAttribute("rel") ?? ""))
           icon ??= publicAddress(el.getAttribute("href"), base)?.href;
       },
@@ -94,5 +97,45 @@ async function preview(page: Response, base: URL) {
     .find(Boolean);
   const description =
     tags.get("og:description") ?? tags.get("twitter:description") ?? tags.get("description");
-  return { art, icon, description: description?.slice(0, 800) };
+  const appIcon =
+    !art && manifest ? await manifestArtwork(manifest, signal).catch(() => undefined) : undefined;
+  return { art: art ?? appIcon, icon, description: description?.slice(0, 800) };
+}
+
+async function manifestArtwork(url: URL, signal: AbortSignal) {
+  const response = await fetch(url, { signal, redirect: "manual" });
+  if (!response.ok || !response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (text.length + value.length > 128 * 1024) return;
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    await reader.cancel();
+  }
+  return largestIcon(JSON.parse(text + decoder.decode())?.icons, url);
+}
+
+export function largestIcon(icons: unknown, base: URL) {
+  if (!Array.isArray(icons)) return;
+  let best: string | undefined;
+  let size = 127;
+  for (const icon of icons) {
+    if (typeof icon?.src !== "string" || typeof icon.sizes !== "string") continue;
+    const url = publicAddress(icon.src, base);
+    if (!url) continue;
+    for (const match of icon.sizes.matchAll(/\b(\d+)x(\d+)\b/gi)) {
+      const shortest = Math.min(+match[1], +match[2]);
+      if (shortest > size) {
+        size = shortest;
+        best = url.href;
+      }
+    }
+  }
+  return best;
 }

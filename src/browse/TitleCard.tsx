@@ -43,20 +43,19 @@ export function TitleCard(props: {
       title={hoverText(props.item)}
       class={["group block min-w-0", props.class]}
     >
-      <Art
-        src={props.item.art}
-        name={props.item.name}
-        class="aspect-[2/3] w-full transition-[filter] group-hover:brightness-110"
-      />
-      <span class="mt-2.5 block truncate font-semibold group-hover:text-accent max-md:mt-1.5 max-md:text-sm">
-        {props.item.name}
-      </span>
-      <small class="block truncate text-[13px] text-muted" title={props.subtitle}>
+      <Art src={props.item.art} name={props.item.name} class={POSTER} />
+      <span class={CARD_TITLE}>{props.item.name}</span>
+      <small class={CARD_SUBTITLE} title={props.subtitle}>
         {props.subtitle ?? cardInfo(props.item)}
       </small>
     </a>
   );
 }
+
+export const POSTER = "aspect-[2/3] w-full transition-[filter] group-hover:brightness-110";
+export const CARD_TITLE =
+  "mt-2.5 block truncate font-semibold group-hover:text-accent max-md:mt-1.5 max-md:text-sm";
+export const CARD_SUBTITLE = "block truncate text-[13px] text-muted";
 
 export const GRID =
   "grid grid-cols-[repeat(auto-fill,minmax(175px,1fr))] gap-x-5 gap-y-6.5 max-md:grid-cols-[repeat(auto-fill,minmax(min(140px,44%),1fr))] max-md:gap-x-3 max-md:gap-y-5";

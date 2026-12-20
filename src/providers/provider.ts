@@ -1,3 +1,4 @@
+import { systems } from "../games/systems";
 // Providers are URL templates that say where a title can be watched or read.
 import { standardEbooksId } from "../lib/bookIds";
 import { ServiceError } from "../lib/http";
@@ -11,6 +12,7 @@ export const PROVIDER_SPACES = [
   "animeSeries",
   "books",
   "music",
+  "games",
 ] as const;
 export type ProviderSpace = (typeof PROVIDER_SPACES)[number];
 export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
@@ -21,14 +23,19 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   animeSeries: "Anime series",
   books: "Books",
   music: "Music",
+  games: "Games",
 };
 
-export const PROVIDER_MODES = ["link", "stream", "embed"] as const;
+export const PROVIDER_MODES = ["link", "stream", "embed", "rom", "romm", "rommLocal"] as const;
 export type ProviderMode = (typeof PROVIDER_MODES)[number];
-export const canEmbed = (space: ProviderSpace) => space !== "books" && space !== "music";
+export const canEmbed = (space: ProviderSpace) =>
+  space !== "books" && space !== "music" && space !== "games";
 export const MODE_LABEL: Record<ProviderMode, string> = {
   link: "External link",
   stream: "Direct stream",
+  rom: "Direct ROM",
+  romm: "RomM",
+  rommLocal: "RomM in Lurkle",
   embed: "Embedded player",
 };
 
@@ -38,6 +45,7 @@ export interface Provider {
   mode: ProviderMode;
   /** Embedded pages are sandboxed unless explicitly disabled. */
   sandbox?: boolean;
+  platforms?: string[];
   url: string;
 }
 
@@ -57,6 +65,17 @@ export interface TemplateValues {
   gutenbergId?: string;
   standardEbooksId?: string;
   artist?: string;
+  year?: string;
+  cleanTitle?: string;
+  slug?: string;
+  igdbSlug?: string;
+  sha1?: string;
+  crc32?: string;
+  system?: string;
+  core?: string;
+  serial?: string;
+  region?: string;
+  language?: string;
 }
 
 const PLACEHOLDERS = [
@@ -73,6 +92,17 @@ const PLACEHOLDERS = [
   "gutenbergId",
   "standardEbooksId",
   "artist",
+  "year",
+  "cleanTitle",
+  "slug",
+  "igdbSlug",
+  "sha1",
+  "crc32",
+  "system",
+  "core",
+  "serial",
+  "region",
+  "language",
 ] as const satisfies readonly (keyof TemplateValues)[];
 type Placeholder = (typeof PLACEHOLDERS)[number];
 const isPlaceholder = (key: string): key is Placeholder =>
@@ -135,6 +165,46 @@ export function isValidTemplate(template: string): boolean {
   }
 }
 
+export const isRomM = (mode: ProviderMode) => mode === "romm" || mode === "rommLocal";
+export function supportsMode(space: ProviderSpace, mode: ProviderMode) {
+  if (space === "games") return mode === "link" || mode === "rom" || isRomM(mode);
+  return mode === "link" || mode === "stream" || (mode === "embed" && canEmbed(space));
+}
+
+export function validProvider(p: Provider) {
+  if (!supportsMode(p.space, p.mode)) return false;
+  if (p.space !== "games") return !p.platforms && isValidTemplate(p.url);
+  if (
+    p.platforms &&
+    (!p.platforms.length ||
+      new Set(p.platforms).size !== p.platforms.length ||
+      !p.platforms.every((name) => systems.some((system) => system.name === name)))
+  )
+    return false;
+  if (isRomM(p.mode)) return !!secure(p.url) && !/[{}?#]/.test(p.url);
+  try {
+    resolveTemplate(p.url, {
+      title: "Test",
+      id: "1",
+      series: false,
+      year: "1990",
+      cleanTitle: "Test",
+      slug: "test",
+      igdbSlug: "test",
+      sha1: "1",
+      crc32: "1",
+      system: "gb",
+      core: "gb",
+      serial: "1",
+      region: "US",
+      language: "en",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const MEDIA_FILE = /\.(?:m3u8|mp4|webm|m4v|mov|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
 
 /** Media files always play in Lurkle, whatever the provider's mode says. */
@@ -191,7 +261,8 @@ export function readingProviders(configured: Provider[], values: TemplateValues)
   return combineProviders(configured, defaults);
 }
 
-const providerKey = (p: Provider) => JSON.stringify([p.space, p.mode, p.url]);
+const providerKey = (p: Provider) =>
+  JSON.stringify([p.space, p.mode, p.url, p.platforms?.toSorted()]);
 
 /** Providers of all lists in order, without repeating one. */
 export function combineProviders(...lists: readonly Provider[][]): Provider[] {

@@ -1,3 +1,4 @@
+import { gameDetails } from "./gameDetails";
 import { gameMetadata } from "./gameMetadata";
 // The Worker runs only for /api; static assets serve everything else.
 import { gamePlayer } from "./gamePlayer";
@@ -12,7 +13,12 @@ export async function route(
 ): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/api/game-player") return gamePlayer();
-  if (pathname !== "/api/game-metadata" && pathname !== "/api/music" && pathname !== "/api/mal")
+  if (
+    pathname !== "/api/game-details" &&
+    pathname !== "/api/game-metadata" &&
+    pathname !== "/api/music" &&
+    pathname !== "/api/mal"
+  )
     return privateJson({ error: "Not found." }, 404);
 
   // No accounts here. Use the edge-supplied address, never a client ID or query.
@@ -24,6 +30,7 @@ export async function route(
     response.headers.set("Retry-After", "60");
     return response;
   }
+  if (pathname === "/api/game-details") return gameDetails(request);
   if (pathname === "/api/game-metadata") return gameMetadata(request);
   return pathname === "/api/music" ? handleMusic(request, waitUntil) : handleMal(request);
 }

@@ -1,8 +1,8 @@
 # Architecture
 
 Lurkle is a static single-page app with a small Cloudflare Worker beside it. The browser
-talks to the catalogs directly. The Worker answers only two requests that a browser
-can't make itself.
+talks to most catalogs directly. The Worker handles selected lookups, web game
+previews and the isolated emulator page.
 
 ## Parts
 
@@ -89,14 +89,30 @@ falls back to its default, and a notice says so. Favorites are checked one by on
 damaged favorite costs only itself. Storage loads before the first render, because saved
 keys decide which catalogs answer.
 
+### Games
+
+`games/catalog.ts` indexes libretro No-Intro releases by SHA-1. NES cartridges
+use the payload without the 16-byte iNES header. The playable release supplies
+the CRC for metadata. `games/library.ts` keeps bookmarks and imported files in
+IndexedDB. Firmware lives in a separate store, keyed by system. A web game uses
+a UUID and opens its saved HTTPS URL.
+
+Opening a ROM page starts libretro and Hasheous lookups independently.
+`games/enrichment.ts` caches up to 100 results in memory per settings key set.
+Leaving the page cancels enrichment. The Play menu filters providers by
+platform before resolving templates. RomM lookup and direct ROM downloads
+run in the browser. The downloaded file goes to the player without an
+IndexedDB write.
+
 ### Playback
 
-| What                    | How                                                                         |
-| ----------------------- | --------------------------------------------------------------------------- |
-| Songs                   | One YouTube embed (`youtube-nocookie.com`), created at the first song       |
-| A Music stream provider | The provider's address, played in an `<audio>` element                      |
-| Radio and TV            | `<audio>` or `<video>`; hls.js only where the browser can't play HLS itself |
-| Provider streams        | A dialog with a `<video>` element                                           |
+| What                      | How                                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Local and downloaded ROMs | EmulatorJS in a same-origin frame. DOS and PSP use a separate isolated tab with a one-time BroadcastChannel. |
+| Songs                     | One YouTube embed (`youtube-nocookie.com`), created at the first song                                        |
+| A Music stream provider   | The provider's address, played in an `<audio>` element                                                       |
+| Radio and TV              | `<audio>` or `<video>`; hls.js only where the browser can't play HLS itself                                  |
+| Provider streams          | A dialog with a `<video>` element                                                                            |
 
 `PlayerBar`, `VideoDialog` and hls.js are lazy. The player state is in the app context,
 the elements in the bar.
@@ -112,13 +128,20 @@ that isn't an HTTPS address without credentials. See [providers.md](providers.md
 The Worker runs only for `/api` and `/api/*`. Every other path is a static asset, and
 unknown paths get `index.html` for the app's router.
 
-| Endpoint         | Why the browser can't do it                                | What it accepts                                        |
-| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| `GET /api/music` | YouTube Music sends no CORS headers                        | Five fixed views; each parameter checked by pattern    |
-| `POST /api/mal`  | MyAnimeList refuses the browser's preflight for its header | An anime ID, a search or a ranking, plus the client ID |
+| Endpoint                  | Purpose                                                    | What it accepts                                                             |
+| ------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /api/music`          | YouTube Music sends no CORS headers                        | Five fixed views; each parameter checked by pattern                         |
+| `POST /api/mal`           | MyAnimeList refuses the browser's preflight for its header | An anime ID, a search or a ranking, plus the client ID                      |
+| `POST /api/game-details`  | Match a release through Hasheous and optionally query IGDB | SHA-1, optional CRC32 and optional Twitch credentials                       |
+| `POST /api/game-metadata` | Extract a web game preview                                 | HTTPS URL in the X-Game-URL header, with redirects checked before following |
+| `GET /api/game-player`    | Scope emulator permissions and isolation to one document   | File, core, checksum and optional BIOS delivered in the browser             |
 
-Neither takes an address from the caller, so neither is a proxy. `parseMusicRequest`
-returns a canonical cache key built only from the validated parameters. Unknown or
+The two game metadata endpoints return private, uncached responses.
+Only the web preview endpoint fetches a caller-supplied URL. The emulator
+document bypasses the API rate limiter. The remaining endpoints share the
+same rate limit policy, keyed by path and client IP.
+
+`parseMusicRequest` returns a canonical cache key built only from the validated parameters. Unknown or
 reordered parameters can't create cache entries.
 
 Music answers are public and cached at the edge: one hour for lists, one day for
@@ -135,12 +158,15 @@ followed. Errors log only the error's name.
 
 The service worker serves navigations from the network, falling back to the cached
 shell offline. Hashed assets are served cache-first. hls.js, the flag font and
-`channels.json` are cached after first use instead of up front.
+`channels.json` are cached after first use instead of up front. The player document and EmulatorJS assets
+are cached on demand for offline use.
 
 ## Security
 
-- Keys stay in the browser. Requests that carry one use `cache: "no-store"` and refuse
-  redirects, so a key reaches only the service that issued it.
+- Settings store keys locally. The Worker forwards the MyAnimeList ID to MAL
+  and exchanges IGDB credentials with Twitch. It keeps an expiring token in
+  memory keyed by a digest of both credentials. Hasheous receives only hashes.
+  These requests refuse redirects and their responses bypass HTTP caches.
 - Backups include API keys in plain text by default. For a public list, select only
   Playback providers and check the templates for private tokens.
 - Imported provider files, provider lists and backups are validated before use. So is

@@ -9,11 +9,17 @@ export const library = createStore("lurkle-games", "games");
 export const [saved, setSaved] = createSignal(new Map<string, Entry>());
 export const readGames = () => values<Entry>(library);
 
+export function webArtwork(game: Game) {
+  const site = secure(game.url);
+  const sources = [game.art, game.icon, site && new URL("/favicon.ico", site).href];
+  return [...new Set(sources.filter((url): url is string => !!url))];
+}
+
 export function cover(game: Game) {
   const site = secure(game.url);
   if (!site && game.art?.startsWith("https://thumbnails.libretro.com/"))
     return thumbnail(game.system, game.title, "Boxarts");
-  return game.art ?? game.icon ?? (site ? new URL("/favicon.ico", site).href : undefined);
+  return site ? webArtwork(game)[0] : game.art;
 }
 
 // A backup replaces bookmarks and stars. Installed files and their local

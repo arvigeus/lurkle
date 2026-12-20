@@ -140,3 +140,25 @@ describe("backup", () => {
     expect(changes.providers).toHaveLength(1);
   });
 });
+
+it("includes both IGDB credentials only in the API keys section", () => {
+  const keys = { igdbClientId: "client", igdbClientSecret: "private-value" };
+  const source = { ...data, settings: { ...data.settings, keys } };
+  expect(encodeBackup(source, ["providers"])).not.toContain("private-value");
+  expect(readBackup(encodeBackup(source, ["keys"]), EMPTY).changes.settings?.keys).toEqual(keys);
+});
+
+it("round trips game platform restrictions in provider backups", () => {
+  const providers: Stored["providers"] = [
+    {
+      space: "games",
+      mode: "link",
+      name: "DOS games",
+      url: "https://example.org/{slug}-{year}/",
+      platforms: ["DOS"],
+    },
+  ];
+  expect(
+    readBackup(encodeBackup({ ...data, providers }, ["providers"]), EMPTY).changes.providers,
+  ).toEqual(providers);
+});

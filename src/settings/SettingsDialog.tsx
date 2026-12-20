@@ -1,3 +1,4 @@
+import { systems } from "../games/systems";
 import { readGames, restoreGames } from "../games/library";
 // Settings: keys, music playlist, providers, backup. Changes apply when saved.
 import {
@@ -27,9 +28,10 @@ import { count } from "../lib/text";
 
 import { loadProviderList, refreshProviderList, type ProviderList } from "../providers/list";
 import {
-  isValidTemplate,
+  validProvider,
+  isRomM,
+  supportsMode,
   MODE_LABEL,
-  canEmbed,
   PROVIDER_MODES,
   PROVIDER_SPACE_LABEL,
   PROVIDER_SPACES,
@@ -103,6 +105,8 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         value?.trim() ? [[key, value.trim()]] : [],
       ),
     );
+    if (!!cleanKeys.igdbClientId !== !!cleanKeys.igdbClientSecret)
+      return setProblem("Enter both the IGDB client ID and secret, or clear both.");
     setBusy("save");
     setProblem("");
     try {
@@ -141,7 +145,7 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         >
           <Section
             title="Services"
-            help="Keys unlock more catalogs and scores. They stay in this browser and go only to their own service. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
+            help="Keys unlock more catalogs and scores. Keys are saved unencrypted in this browser. The Lurkle Worker forwards IGDB credentials to Twitch and the MyAnimeList client ID to MyAnimeList. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
             tools={
               <BackupButtons
                 onExport={() => setExporting(true)}
@@ -331,10 +335,13 @@ function ProviderEditor(props: {
   function submit() {
     const p = { ...form(), name: form().name.trim(), url: form().url.trim() };
     if (p.mode !== "embed") delete p.sandbox;
+    if (p.space !== "games" || !p.platforms?.length) delete p.platforms;
     if (!p.name) return setProblem("Give the provider a name.");
-    if (!isValidTemplate(p.url))
+    if (!validProvider(p))
       return setProblem(
-        "The address must be an HTTPS URL. Placeholders: {title} {id} {imdbId} {tmdbId} {malId} {anilistId} {season} {episode} {isbn} {archiveId} {gutenbergId} {standardEbooksId} {artist}.",
+        p.space === "games"
+          ? "Check the HTTPS address and supported game placeholders."
+          : "The address must be an HTTPS URL. Placeholders: {title} {id} {imdbId} {tmdbId} {malId} {anilistId} {season} {episode} {isbn} {archiveId} {gutenbergId} {standardEbooksId} {artist}.",
       );
     const others = props.providers.filter((_, i) => i !== editing());
     if (others.some((x) => sameProvider(x, p)))
@@ -359,6 +366,7 @@ function ProviderEditor(props: {
                   <span class="block truncate font-semibold">{p.name}</span>
                   <small class="block truncate text-muted">
                     {PROVIDER_SPACE_LABEL[p.space]} · {MODE_LABEL[p.mode]}
+                    {p.platforms && " · " + p.platforms.join(", ")}
                     {p.mode === "embed" && p.sandbox === false ? " (sandbox off)" : ""} · {p.url}
                   </small>
                 </span>
@@ -422,7 +430,7 @@ function ProviderEditor(props: {
                   setForm({
                     ...form(),
                     space,
-                    mode: !canEmbed(space) && form().mode === "embed" ? "link" : form().mode,
+                    mode: supportsMode(space, form().mode) ? form().mode : "link",
                   });
                 }}
               >
@@ -441,17 +449,13 @@ function ProviderEditor(props: {
                 class="field"
                 onChange={(e) => setForm({ ...form(), mode: modeOf(e.currentTarget.value) })}
               >
-                <option value="link" selected={form().mode === "link"}>
-                  {MODE_LABEL.link}
-                </option>
-                <Show when={canEmbed(form().space)}>
-                  <option value="embed" selected={form().mode === "embed"}>
-                    {MODE_LABEL.embed}
-                  </option>
-                </Show>
-                <option value="stream" selected={form().mode === "stream"}>
-                  {MODE_LABEL.stream}
-                </option>
+                <For each={PROVIDER_MODES.filter((mode) => supportsMode(form().space, mode))}>
+                  {(mode) => (
+                    <option value={mode} selected={form().mode === mode}>
+                      {MODE_LABEL[mode]}
+                    </option>
+                  )}
+                </For>
               </select>
             </label>
             <label class={LABEL}>
@@ -465,6 +469,46 @@ function ProviderEditor(props: {
               />
             </label>
           </div>
+          <Show when={form().space === "games"}>
+            <details class="text-sm">
+              <summary class="cursor-pointer">
+                Platforms · {form().platforms?.join(", ") || "All systems"}
+              </summary>
+              <div class="mt-2 flex items-center justify-between text-muted">
+                Leave all unchecked for every system.
+                <button
+                  type="button"
+                  class="text-accent"
+                  onClick={() => setForm({ ...form(), platforms: undefined })}
+                >
+                  Clear
+                </button>
+              </div>
+              <div class="mt-2 grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">
+                <For each={systems}>
+                  {(system) => (
+                    <label class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        class="accent-accent"
+                        checked={form().platforms?.includes(system.name) ?? false}
+                        onChange={(e) => {
+                          const current = form().platforms ?? [];
+                          setForm({
+                            ...form(),
+                            platforms: e.currentTarget.checked
+                              ? [...current, system.name]
+                              : current.filter((name) => name !== system.name),
+                          });
+                        }}
+                      />
+                      {system.name}
+                    </label>
+                  )}
+                </For>
+              </div>
+            </details>
+          </Show>
           <Show when={form().mode === "embed"}>
             <label class="flex cursor-pointer items-start gap-2 text-sm">
               <input
@@ -483,10 +527,16 @@ function ProviderEditor(props: {
             </label>
           </Show>
           <label class={LABEL}>
-            Address template
+            {isRomM(form().mode) ? "RomM server URL" : "Address template"}
             <input
               class="field"
-              placeholder="https://example.org/title/{imdbId}"
+              placeholder={
+                isRomM(form().mode)
+                  ? "https://romm.example.org"
+                  : form().space === "games"
+                    ? "https://example.org/play/{sha1}"
+                    : "https://example.org/title/{imdbId}"
+              }
               spellcheck={false}
               value={form().url}
               onInput={(e) => setForm({ ...form(), url: e.currentTarget.value })}
@@ -498,6 +548,13 @@ function ProviderEditor(props: {
               }}
             />
           </label>
+          <Show when={form().space === "games"}>
+            <p class="text-sm text-muted">
+              {isRomM(form().mode)
+                ? "Sign in to RomM in this browser. Allow credentialed CORS for Lurkle. RomM opens its player in a new tab. RomM in Lurkle downloads the game for EmulatorJS."
+                : "Use {sha1} or {id}, {crc32}, {system}, {core}, {year}, {title}, {cleanTitle}, {slug}, {igdbSlug}, {serial}, {region} or {language}. Use {igdbSlug|slug} to fall back to the local title. Direct ROM requires CORS and plays in EmulatorJS."}
+            </p>
+          </Show>
           <Show when={problem()}>
             <p role="alert" class="text-sm text-danger">
               {problem()}

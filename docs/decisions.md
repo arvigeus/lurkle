@@ -5,17 +5,17 @@ not as code to translate.
 
 ## Stack
 
-| Decision                              | Why                                                                                    |
-| ------------------------------------- | -------------------------------------------------------------------------------------- |
-| SolidJS 2 and Solid Router            | Fine-grained updates with no virtual DOM; async values with `Loading` and `Errored`    |
-| No state or query library             | Signals in one context object and a 13-line fetch helper cover the app                 |
-| Tailwind CSS 4 with design tokens     | One stylesheet of 9.0 KB gzip; tokens in `app.css` keep colours and spacing consistent |
-| Valibot                               | Validates storage, backups and provider files; small and tree-shaken                   |
-| idb-keyval                            | IndexedDB in under 1 KB; one key per concern                                           |
-| Lucide, one import per icon           | Only the icons a route uses enter its chunk                                            |
-| hls.js light, loaded on demand        | Most browsers in use play HLS natively; hls.js is 115 KB                               |
-| Cloudflare Workers with static assets | The app is static; the Worker answers only two endpoints, inside the free tier         |
-| No SSR                                | The content is per person and from third parties; nothing to pre-render                |
+| Decision                              | Why                                                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| SolidJS 2 and Solid Router            | Fine-grained updates with no virtual DOM; async values with `Loading` and `Errored`            |
+| No state or query library             | Signals in one context object and a 13-line fetch helper cover the app                         |
+| Tailwind CSS 4 with design tokens     | One stylesheet of 9.0 KB gzip; tokens in `app.css` keep colours and spacing consistent         |
+| Valibot                               | Validates storage, backups and provider files; small and tree-shaken                           |
+| idb-keyval                            | IndexedDB in under 1 KB; one key per concern                                                   |
+| Lucide, one import per icon           | Only the icons a route uses enter its chunk                                                    |
+| hls.js light, loaded on demand        | Most browsers in use play HLS natively; hls.js is 115 KB                                       |
+| Cloudflare Workers with static assets | Static assets serve the app. The Worker handles selected lookups and the isolated game player. |
+| No SSR                                | The content is per person and from third parties; nothing to pre-render                        |
 
 The `@vitejs/devtools` packages were removed. Vite+ DevTools stays off, because it
 causes an HTML proxy error in this environment.
@@ -39,12 +39,14 @@ list offers "Keep searching".
 **Stored data is validated on every read.** There is no migration code: a value of
 another shape falls back to its default.
 
-**Keys stay in the browser, and Settings says what that means.** No account and no
+**The browser stores service credentials.** No account and no
 server-side storage. Browser storage is not protection against XSS, and the app does
 not claim it is.
 
-**The Worker takes no addresses.** Each endpoint accepts a fixed set of lookups,
-validated by pattern, so it can't be used as an open proxy.
+**ROM files stay in the browser.** Game identification uses file hashes.
+Direct ROM and RomM requests go from the browser to the selected server.
+Only the web game preview handler fetches a user-supplied address. It checks
+the HTTPS destination on every redirect and returns selected metadata.
 
 **TV channels are joined at build time.** The iptv-org datasets are 5 files and several
 MB. One joined file is smaller, and Television falls back to joining them live if it is

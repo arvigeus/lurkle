@@ -9,14 +9,15 @@ import a file, or follow a list someone else keeps.
 
 ## A provider
 
-| Field     | Values                                                                           |
-| --------- | -------------------------------------------------------------------------------- |
-| `space`   | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music`    |
-| `name`    | Any text, shown in the menu                                                      |
-| `mode`    | `External link` (default) or `Direct stream`                                     |
-| `sandbox` | Optional boolean. Defaults to `true`. Only disable for trusted embedded players. |
-| `embed`   | Optional boolean. Set to `true` for a movie, series or anime player page.        |
-| `url`     | An HTTPS address template                                                        |
+| Field       | Values                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `space`     | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Music`, `Games` |
+| `name`      | Any text, shown in the menu                                                            |
+| `mode`      | `External link` (default), `Direct stream`, or a [game mode](#game-providers)          |
+| `platforms` | Games only. Optional list of system names from Settings.                               |
+| `sandbox`   | Optional boolean. Defaults to `true`. Only disable for trusted embedded players.       |
+| `embed`     | Optional boolean. Set to `true` for a movie, series or anime player page.              |
+| `url`       | An HTTPS address template                                                              |
 
 - **External link** opens the address in a new tab.
 - **Embedded player** loads a movie, series or anime player page inside Lurkle.
@@ -29,7 +30,7 @@ import a file, or follow a list someone else keeps.
 For each compatible site, add `"embed": true` alongside its URL. You can omit
 `mode` or keep `"mode": "External link"`. Omit `embed` or use `false` to open a
 page in a new tab. In Settings, choose **Embedded player** for the same effect.
-Direct streams, Books and Music do not support `"embed": true`.
+Direct streams, Books, Games and Music do not support `"embed": true`.
 
 Embedded pages start sandboxed by default. If a trusted player rejects the sandbox,
 uncheck **Sandbox player** in Settings or add `"sandbox": false` beside `"embed": true`.
@@ -45,6 +46,84 @@ so close the player when finished. The browser may deny the request.
 Use `Anime movies` and `Anime series` for different URL formats. Shared `Anime` entries
 apply to both. For films, `{episode}` resolves to 1 for hosts that treat a film as a single episode.
 
+## Game providers
+
+Choose **Play ▾ → Add game provider** on a game page, or select **Games**
+under **Settings → Playback providers**. Play prefers an installed ROM, then
+the first provider whose template can be filled. Use the arrow to pick another.
+No game providers are bundled. The menu also offers **Add ROM** for a missing
+file. Web bookmarks open their saved URL directly.
+
+![Game provider editor showing RomM and platform checkboxes](screenshots/provider.webp)
+
+| Mode           | HTTPS address                                 | Where it plays |
+| -------------- | --------------------------------------------- | -------------- |
+| External link  | `https://games.example.org/play/{sha1}`       | New tab        |
+| Direct ROM     | `https://files.example.org/{core}/{sha1}.zip` | Lurkle         |
+| RomM           | `https://romm.example.org`                    | RomM’s player  |
+| RomM in Lurkle | `https://romm.example.org`                    | Lurkle         |
+
+Use **Platforms** in the Games provider editor to restrict a provider to
+specific systems. Leave all unchecked for all systems. In JSON, omit
+`platforms` for all systems or use a nonempty list of exact system names
+from the editor, for example `"platforms": ["Game Boy", "Game Boy Color"]`.
+Only matching providers appear in Play. Their order stays the same.
+
+`{year}` uses the four-digit libretro release year, then the year from
+Hasheous or IGDB, then a year in parentheses in the title such as `(1990)`.
+Templates that require a missing year stay disabled until it becomes available.
+
+For title-based links, `{cleanTitle}` strips trailing release tags and restores
+leading articles. For example, `Adventure Island II (Asia) (En) (Pirate)`
+becomes `Adventure Island II`, and `{slug}` produces `adventure-island-ii`.
+`{igdbSlug}` uses the matched IGDB page name. Use `{igdbSlug|slug}` to fall
+back to the local slug while metadata loads or when no match exists.
+Title-based links can point to another platform or region. Fallbacks select
+the first available value and do not retry broken URLs.
+
+For exact releases, use `{sha1}` (also `{id}`), `{crc32}` or `{serial|sha1}`.
+The NES SHA-1 excludes the iNES header. Imported ZIPs use the archive hash.
+`{system}` is the full platform name, such as `Game Boy Advance`. `{core}` is
+the EmulatorJS identifier, such as `gba`. `{title}` keeps the release tags.
+`{region}` and `{language}` come from the catalog when available.
+
+Here is a provider entry for a server that organizes games by title and year.
+
+```json
+{
+  "space": "Games",
+  "name": "Game pages",
+  "mode": "External link",
+  "platforms": ["DOS"],
+  "url": "https://games.example.org/{slug}-{year}/"
+}
+```
+
+For `Prince of Persia (1990)`, this opens
+`https://games.example.org/prince-of-persia-1990/` when no other release year
+is available. Replace the example host and path with your server's format.
+
+Sign in to RomM in the same browser. On Play, Lurkle asks RomM for the
+game by SHA-1, then tries its catalog CRC if there was no match. RomM must
+allow the Lurkle origin through credentialed CORS and the browser must allow
+the session cookie. Hosting both on the same site helps avoid cookie blocking.
+Use the server base URL without credentials or query parameters.
+
+Direct ROM servers must allow CORS and return a game file without relying on
+cookies. Use a filename with the correct extension. Downloads for EmulatorJS
+are temporary, limited to 1 GiB, and use your local firmware. Import a local
+copy for offline play.
+
+### If a game won’t open
+
+| Symptom                       | What to check                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Provider missing              | Compare the selected platform with the system shown on the game. Game Boy and Game Boy Color are separate systems. |
+| Disabled provider             | Read the reason under its name. A required year, serial or IGDB match may be unavailable.                          |
+| Wrong edition or missing page | Slugs vary between sites. Try a hash-based provider or choose another source from Play.                            |
+| RomM refuses the request      | Sign in on the server, then check cookie permissions and credentialed CORS for the exact Lurkle origin.            |
+| Game opens to a blank screen  | Check the file format and firmware in Setup. For DOS or PSP, allow the player tab to open.                         |
+
 ## Searching for books
 
 Books search lists only configured external links that work with just the search text.
@@ -54,6 +133,9 @@ page when available and falls back to the typed words in search. A template that
 requires an identifier or author is only available on individual books.
 
 ## Placeholders
+
+For game-specific values such as `{year}`, `{slug}`, `{sha1}` and `{core}`, see
+[Game providers](#game-providers).
 
 | Placeholder          | Value                                   | Spaces                |
 | -------------------- | --------------------------------------- | --------------------- |

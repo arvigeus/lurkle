@@ -1,9 +1,10 @@
-// Pieces shared by the film and book views of a title page.
+// Pieces shared by the film, game and book views of a title page.
 import { useSearchParams } from "@solidjs/router";
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { secure } from "../lib/url";
 import { param } from "../browse/address";
-import { createBackdrop } from "./backdrop";
+import { createBackdrop, type BackdropProps } from "./backdrop";
 import type { Book, Title } from "../media";
 import { FavoriteButton } from "../ui/FavoriteButton";
 
@@ -31,7 +32,7 @@ export const COLUMN = "w-[min(64vw,760px)] max-md:w-full";
  * The image behind a title page, darkened where the text sits. A poster stands in for a
  * missing backdrop, faded in from the right.
  */
-export function Backdrop(props: { film?: Title; src?: string; poster?: string }) {
+export function Backdrop(props: BackdropProps) {
   let layer!: HTMLDivElement;
   createBackdrop(() => layer, props);
   return (
@@ -43,7 +44,7 @@ export function Backdrop(props: { film?: Title; src?: string; poster?: string })
 }
 
 export function Hero(props: {
-  item: Title | Book;
+  item: Title | Book | { kind: "game"; name: string };
   /** A Backdrop; none leaves the page plain. */
   backdrop?: JSX.Element;
   info: JSX.Element;
@@ -63,7 +64,7 @@ export function Hero(props: {
       <div
         class={[
           "mb-[18px] flex items-end max-md:mb-3",
-          props.item.kind === "title"
+          props.item.kind !== "book"
             ? "min-h-[clamp(90px,16vh,172px)] max-md:min-h-24"
             : "min-h-[clamp(68px,13vh,152px)] max-md:min-h-[60px]",
         ]}
@@ -76,7 +77,7 @@ export function Hero(props: {
       {props.extra}
       <div class="my-5 flex flex-wrap items-center gap-2 max-[420px]:gap-1 max-[420px]:[&_.btn]:px-2 max-md:mt-3.5 max-md:mb-1.5">
         {props.actions}
-        <FavoriteButton item={props.item} class={ACTION_ICON} />
+        {props.item.kind !== "game" && <FavoriteButton item={props.item} class={ACTION_ICON} />}
       </div>
     </header>
   );
@@ -87,7 +88,7 @@ export const ACTION_ICON = "size-10 bg-white/9 text-white backdrop-blur-md hover
 
 export function Tabs<T extends string>(props: {
   tabs: T[];
-  labels: Record<T, string>;
+  labels: Record<T, JSX.Element>;
   current: T;
   onChange: (tab: T) => void;
 }) {
@@ -140,5 +141,30 @@ export function Fact(props: {
         </dd>
       </div>
     </Show>
+  );
+}
+
+/** The title's logo once it has loaded; its name until then or if it fails. */
+export function Logo(props: { src: string | undefined; name: string }) {
+  const [loaded, setLoaded] = createSignal(() => (props.src, false));
+  return (
+    <span class="relative block">
+      <Show when={secure(props.src)}>
+        {(src) => (
+          <img
+            src={src()}
+            alt={props.name}
+            onLoad={() => setLoaded(true)}
+            class={
+              loaded()
+                ? "absolute bottom-0 left-0 block max-h-[clamp(90px,16vh,172px)] w-auto max-w-[min(100%,500px)] object-contain drop-shadow-[0_3px_12px_#0007] max-md:max-h-24 max-md:max-w-[88%]"
+                : "hidden"
+            }
+          />
+        )}
+      </Show>
+      {/* Keep the text height for names that wrap beyond the logo area. */}
+      <span class={loaded() ? "invisible" : undefined}>{props.name}</span>
+    </span>
   );
 }

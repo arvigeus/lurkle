@@ -1,22 +1,20 @@
+import { VideoMenu } from "./VideoMenu";
 // A movie or series page below the back button.
 import { useLocation } from "@solidjs/router";
 import { createMemo, createSignal, For, Loading, Show, useContext } from "solid-js";
 import ExternalLink from "@lucide/solid/icons/external-link";
-import Play from "@lucide/solid/icons/play";
 import { AppContext } from "../app/context";
 import { listSearch } from "../browse/address";
 import { cardInfo } from "../browse/TitleCard";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
-import { openExternal, secure } from "../lib/url";
+import { secure } from "../lib/url";
 import type { Title } from "../media";
 import type { TitleDetails } from "../sources/types";
 import { ratingIcon, ratingLink, type Rating } from "../sources/ratings";
 import { loadDetails, loadRatings } from "./details";
 import { FILM_TAB_LABEL, FilmTabContent, filmTabs } from "./FilmTabs";
-import { ACTION_ICON, Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
-import { MenuItem, SplitMenu } from "../ui/Menu";
-import type { Video } from "../sources/types";
+import { ACTION_ICON, Backdrop, COLUMN, Hero, Logo, Tabs, useTitleAddress } from "./parts";
 import { resolveTemplate, sameProvider, type Provider } from "../providers/provider";
 import { describeError } from "../lib/http";
 import { WatchMenu } from "./WatchMenu";
@@ -128,7 +126,7 @@ export default function FilmView(props: { title: Title }) {
                 selected={provider()}
                 onSelect={selectProvider}
               />
-              <Trailers trailers={details().trailers ?? []} />
+              <VideoMenu videos={details().trailers ?? []} />
             </Loading>
             <Show when={secure(props.title.link)}>
               {(link) => (
@@ -168,83 +166,10 @@ export default function FilmView(props: { title: Title }) {
   );
 }
 
-/** One trailer opens directly; several share a menu. */
-function Trailers(props: { trailers: Video[] }) {
-  // Catalogs often name every trailer alike.
-  const label = (trailer: Video, index: number) =>
-    available().filter((t) => t.name === trailer.name).length > 1
-      ? trailer.name + " " + (index + 1)
-      : trailer.name;
-  const available = createMemo(() => props.trailers.filter((t) => secure(t.url)));
-  return (
-    <Show when={available()[0]}>
-      {(first) => (
-        <Show
-          when={available().length > 1}
-          fallback={
-            <a
-              class="btn btn-primary max-[510px]:px-2"
-              title="Trailer"
-              href={secure(first().url)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Play size={16} />
-              <span class="max-[510px]:sr-only">Trailer</span>
-            </a>
-          }
-        >
-          <SplitMenu
-            label={
-              <>
-                <Play size={16} />
-                <span class="max-[510px]:sr-only">Trailers</span>
-              </>
-            }
-            options="Choose a trailer"
-            action={{ name: first().name, run: () => openExternal(first().url) }}
-          >
-            <For each={available()}>
-              {(trailer, index) => (
-                <MenuItem href={secure(trailer.url)}>{label(trailer, index())}</MenuItem>
-              )}
-            </For>
-          </SplitMenu>
-        </Show>
-      )}
-    </Show>
-  );
-}
-
 /** Year, length and genres, under the name. */
 function filmInfo(title: Title, details: TitleDetails) {
   const runtime = typeof details.runtime === "number" ? details.runtime + " min" : details.runtime;
   return joinInfo(title.year, runtime, (details.genres ?? title.genres)?.join(" / "));
-}
-
-/** The title's logo once it has loaded; its name until then or if it fails. */
-function Logo(props: { src: string | undefined; name: string }) {
-  const [loaded, setLoaded] = createSignal(false);
-  return (
-    <span class="relative block">
-      <Show when={secure(props.src)}>
-        {(src) => (
-          <img
-            src={src()}
-            alt={props.name}
-            onLoad={() => setLoaded(true)}
-            class={
-              loaded()
-                ? "absolute bottom-0 left-0 block max-h-[clamp(90px,16vh,172px)] w-auto max-w-[min(100%,500px)] object-contain drop-shadow-[0_3px_12px_#0007] max-md:max-h-24 max-md:max-w-[88%]"
-                : "hidden"
-            }
-          />
-        )}
-      </Show>
-      {/* Keep the text height for names that wrap beyond the logo area. */}
-      <span class={loaded() ? "invisible" : undefined}>{props.name}</span>
-    </span>
-  );
 }
 
 const RATING_LABEL: Record<Rating["site"], string> = {

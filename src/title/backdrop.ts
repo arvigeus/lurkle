@@ -2,18 +2,24 @@ import { createEffect } from "solid-js";
 import { secure } from "../lib/url";
 import type { Title } from "../media";
 
+export type BackdropProps = {
+  film?: Title;
+  poster?: string | readonly (string | undefined)[];
+  src?: string;
+};
+
 // Keep the preview timer independent of the details request and any changes to its image URL.
-export function createBackdrop(
-  layer: () => HTMLDivElement,
-  props: { film?: Title; poster?: string; src?: string },
-) {
+export function createBackdrop(layer: () => HTMLDivElement, props: BackdropProps) {
   let current: HTMLImageElement | undefined;
   createEffect(
-    () => [props.film, secure(props.poster)] as const,
+    () => [props.film, props.poster] as const,
     ([film, poster]) => {
       current = undefined;
       layer().replaceChildren();
-      if (!poster) return;
+      const candidates = (Array.isArray(poster) ? poster : [poster])
+        .map(secure)
+        .filter((url): url is string => !!url);
+      if (!candidates.length) return;
       const preview = new Image();
       preview.className = "title-preview opacity-50";
       let elapsed = !film;
@@ -24,7 +30,11 @@ export function createBackdrop(
         }
       };
       preview.onload = show;
-      preview.src = poster;
+      let index = 0;
+      preview.onerror = () => {
+        if (!current && ++index < candidates.length) preview.src = candidates[index];
+      };
+      preview.src = candidates[0];
       const timer = film
         ? setTimeout(() => {
             elapsed = true;
@@ -34,6 +44,7 @@ export function createBackdrop(
       return () => {
         clearTimeout(timer);
         preview.onload = null;
+        preview.onerror = null;
       };
     },
   );

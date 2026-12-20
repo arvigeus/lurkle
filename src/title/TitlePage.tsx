@@ -1,16 +1,7 @@
 // A movie, series or book, over the list it was opened from.
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  lazy,
-  onSettled,
-  Show,
-  untrack,
-  useContext,
-} from "solid-js";
-import ArrowLeft from "@lucide/solid/icons/arrow-left";
+import { createEffect, createMemo, lazy, onSettled, Show, untrack, useContext } from "solid-js";
+import { TitleFrame } from "./TitleFrame";
 import { AppContext } from "../app/context";
 import { listSearch } from "../browse/address";
 import { createFetch } from "../lib/fetching";
@@ -94,51 +85,20 @@ export default function TitlePage() {
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  // On phones the top row stays in view, and gains a background once the page scrolls under it.
-  const [scrolled, setScrolled] = createSignal(false);
   return (
-    <div
-      data-title-page
-      class="fixed inset-0 z-[45] isolate flex flex-col bg-deep [--edge:max(4vw,calc((100vw-1540px)/2))] max-md:[--edge:18px]"
-      role="region"
-      aria-label="Title"
-    >
-      <div
-        class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto wrap-anywhere overscroll-contain px-(--edge) pt-[22px] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] [scrollbar-color:#ffffff33_transparent] [scrollbar-width:thin] max-md:pt-[max(8px,env(safe-area-inset-top))]"
-        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 8)}
-      >
-        <div
-          class={[
-            "-ml-[10px] flex w-[min(100%+10px,740px)] items-center gap-2 rounded-xl transition-colors max-md:sticky max-md:top-0 max-md:z-10",
-            scrolled() && "max-md:bg-deep/90 max-md:backdrop-blur-md",
-          ]}
-        >
-          <button
-            type="button"
-            class="icon-btn text-white"
-            aria-label="Back to the list"
-            title="Back (Escape)"
-            onClick={close}
-          >
-            <ArrowLeft size={22} />
-          </button>
-          <span class="flex-1 font-[550] text-[#ddd]">{SPACE_LABEL[space()]}</span>
-        </div>
-        <Section loading="Loading title…">
-          <Show when={found()} keyed>
-            {(item) =>
-              item.kind === "book" ? <BookView book={item} /> : <FilmView title={item} />
-            }
-          </Show>
-          <Show when={missing()}>
-            {(message) => (
-              <p role="alert" class="py-4 text-muted">
-                {message()}
-              </p>
-            )}
-          </Show>
-        </Section>
-      </div>
-    </div>
+    <TitleFrame label="Title" space={SPACE_LABEL[space()]} close={close}>
+      <Section loading="Loading title…">
+        <Show when={found()} keyed>
+          {(item) => (item.kind === "book" ? <BookView book={item} /> : <FilmView title={item} />)}
+        </Show>
+        <Show when={missing()}>
+          {(message) => (
+            <p role="alert" class="py-4 text-muted">
+              {message()}
+            </p>
+          )}
+        </Show>
+      </Section>
+    </TitleFrame>
   );
 }

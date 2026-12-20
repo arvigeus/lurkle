@@ -80,6 +80,26 @@
       "name": "Song lookup",
       "mode": "External link",
       "url": "https://example.org/search?artist={artist}&song={title}"
+    },
+    {
+      "space": "Games",
+      "name": "Home library",
+      "mode": "RomM",
+      "platforms": ["Game Boy", "Nintendo Entertainment System"],
+      "url": "https://romm.example.org"
+    },
+    {
+      "space": "Games",
+      "name": "Local player",
+      "mode": "Direct ROM",
+      "url": "https://files.example.org/{core}/{sha1}.zip"
+    },
+    {
+      "space": "Games",
+      "name": "Game pages",
+      "mode": "External link",
+      "platforms": ["DOS"],
+      "url": "https://games.example.org/{slug}-{year}/"
     }
   ]
 }

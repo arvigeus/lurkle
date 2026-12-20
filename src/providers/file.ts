@@ -2,12 +2,11 @@
 import * as v from "valibot";
 import { ServiceError } from "../lib/http";
 import {
-  isValidTemplate,
+  validProvider,
   MODE_LABEL,
   PROVIDER_SPACE_LABEL,
   PROVIDER_SPACES,
   PROVIDER_MODES,
-  canEmbed,
   type Provider,
 } from "./provider";
 
@@ -33,15 +32,16 @@ export const ProviderEntry = v.pipe(
     ),
     embed: v.optional(v.boolean()),
     sandbox: v.optional(v.boolean()),
-    url: v.pipe(v.string(), v.trim(), v.check(isValidTemplate)),
+    platforms: v.optional(v.array(v.string())),
+    url: v.pipe(v.string(), v.trim()),
   }),
-  v.check((p) => !p.embed || p.mode !== "stream"),
+  v.check((p) => !p.embed || p.mode === "link" || p.mode === "embed"),
   // Keep one playback mode internally so Settings and subscribed lists behave alike.
   v.transform(({ embed, ...p }): Provider => ({
     ...p,
     mode: embed === true ? "embed" : embed === false && p.mode === "embed" ? "link" : p.mode,
   })),
-  v.check((p) => p.mode !== "embed" || canEmbed(p.space)),
+  v.check(validProvider),
 );
 
 export const backupHeader = { format: "lurkle.backup", version: 2 } as const;
@@ -90,6 +90,7 @@ export function providerEntry(p: Provider) {
     name: p.name,
     mode: MODE_LABEL[p.mode === "embed" ? "link" : p.mode],
     ...(p.mode === "embed" ? { embed: true, sandbox: p.sandbox } : {}),
+    ...(p.platforms ? { platforms: p.platforms } : {}),
     url: p.url,
   };
 }

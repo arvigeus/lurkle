@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { gameMetadata, publicAddress } from "./gameMetadata";
+import { gameMetadata, publicAddress, largestIcon } from "./gameMetadata";
 it("resolves relative previews and excludes local or credentialed URLs", () => {
   const base = new URL("https://example.org/play/");
   expect(publicAddress("../img.png", base)?.href).toBe("https://example.org/img.png");
@@ -29,4 +29,18 @@ it("validates redirect destinations before following them", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("finds large app icons relative to the manifest", () => {
+  const url = new URL("https://example.org/game/manifest.json");
+  expect(
+    largestIcon(
+      [
+        { src: "icon.png", sizes: "192x192 512x512" },
+        { src: "http://localhost/icon.png", sizes: "1024x1024" },
+        { src: "favicon.ico", sizes: "64x64" },
+      ],
+      url,
+    ),
+  ).toBe("https://example.org/game/icon.png");
 });

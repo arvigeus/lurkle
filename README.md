@@ -4,8 +4,7 @@
 
 # Lurkle
 
-**One place to browse movies, series, anime, music, books, radio and TV, then
-open them wherever you watch.**
+**One place to browse movies, series, anime, music, books, radio, TV and games.**
 
 Lurkle is a media center that runs in your browser. It brings free public
 catalogs together in one interface and remembers your favorites. When you pick
@@ -24,8 +23,8 @@ https://lurkle.arvigeus.workers.dev/title/tt0133093/
 The same movie opens in Lurkle, with the links you chose. This works with
 [other sites](#links-from-other-sites) too.
 
-- **Six spaces, one interface.** Movies and Series (both with anime catalogs), Music,
-  Books, Radio and Television. Each has search, filters and favorites, on a
+- **Seven spaces, one interface.** Movies and Series (both with anime catalogs), Music,
+  Books, Radio, Television and Games. Each has search, filters and favorites, on a
   desktop or a phone.
 - **Works without sign-ups.** Every space starts with a free catalog. Add keys
   for TMDB and others when you want more detail.
@@ -39,7 +38,7 @@ The same movie opens in Lurkle, with the links you chose. This works with
 - **Installable.** Add it to your home screen or desktop, where it opens in its
   own window. You can reopen it offline, though catalogs need a connection.
 - **Small.** The browser talks directly to most catalogs. A Cloudflare Worker
-  handles YouTube Music lookups and MyAnimeList requests.
+  handles YouTube Music, MyAnimeList, game metadata and the emulator page.
 
 <table>
   <tr>
@@ -52,31 +51,17 @@ The same movie opens in Lurkle, with the links you chose. This works with
   </tr>
 </table>
 
-## Games
+## Spaces
 
-Use **+** to import local games up to 1 GiB each. The system picker lists the
-formats for each EmulatorJS platform. Leave it on automatic for unique extensions
-like `.nds`, `.z64` or `.gg`. Choose the system for shared formats like `.bin`,
-`.iso`, `.d64` or `.zip`. Keep arcade sets zipped with their original filenames.
-For multi-track discs, use a supported single-file image or a ZIP with the cue
-sheet and tracks where supported. Large images need sufficient RAM and browser storage.
-
-Lurkle skips duplicate checksums and matches files locally against available
-libretro No-Intro catalogs. Other games appear under their filenames.
-If a core needs firmware, select your BIOS ZIP on the game page before playing.
-PSP and DOS open in a separate tab and require browser support for cross-origin
-isolation and shared memory. PSP also requires WebGL 2.
-Add web games by name and HTTPS URL. On save, the app sends the URL without
-its fragment to the Lurkle Worker to look up a preview image, icon and description.
-The link still works if the site provides no metadata. Game pages show libretro
-logos where available.
-
-The Games tab remembers the selected system and library filter.
-
-For offline play, start a ROM on each console while connected and let it finish loading.
-The production app caches EmulatorJS in this browser. Clearing site data or browser
-storage eviction can remove cached files and ROMs. Web games and the full catalog
-need a connection.
+| Space      | What it offers                                                                      |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Movies     | Film catalogs, details and watch providers, with anime catalogs available.          |
+| Series     | Series catalogs, episodes and watch providers, with anime catalogs available.       |
+| Music      | YouTube Music charts and search, with playback that continues as you browse.        |
+| Books      | Open Library search, public scans and reading links.                                |
+| Radio      | Radio Browser stations and stream playback.                                         |
+| Television | iptv-org channels and stream playback.                                              |
+| Games      | A game catalog, local ROMs and web-game links. See the [game guide](docs/games.md). |
 
 ## Providers
 
@@ -133,11 +118,11 @@ Your own providers come first. Lurkle checks for updates hourly, even across
 restarts. If a list can't be reached, Lurkle keeps the last working copy.
 
 The [example provider file](docs/example-providers.json) includes JustWatch,
-Letterboxd, IMDb, MyAnimeList, Goodreads and others. Replace the
+Letterboxd, IMDb, MyAnimeList, Goodreads and sample game servers. Replace the
 `example.org` addresses with your own before using those entries.
 
 > **Only add providers and lists from people you trust.** A provider decides
-> where Watch online sends you, and a list can change at any time.
+> where Watch online, Read or Play sends you, and a list can change at any time.
 
 ### Links for one title
 
@@ -153,7 +138,7 @@ Keep them all for a [full backup](docs/example-backup.json), or select just
 **Playback providers** to share your templates. The provider list URL is a
 separate choice. Save any edits before exporting.
 
-**Game favorites and web links** includes custom artwork URLs. ROMs and saves
+**Game favorites and web links** includes custom artwork URLs. ROMs, firmware and saves
 stay on the device. Reimport a matching ROM to play a restored favorite.
 
 **Keep full backups private.** API keys and private URLs appear in plain text.
@@ -170,7 +155,7 @@ files cannot be imported.
 
 | Placeholder             | Value                                                   |
 | ----------------------- | ------------------------------------------------------- |
-| `{title}`               | Title of the movie, series, book or song                |
+| `{title}`               | Full title of the movie, series, book, song or game     |
 | `{id}`                  | The catalog's own ID. For music, the YouTube video ID   |
 | `{imdbId}`, `{tmdbId}`  | IMDb and TMDB IDs of movies and series                  |
 | `{malId}`               | MyAnimeList ID of an anime                              |
@@ -300,7 +285,7 @@ Then open [localhost:5173](http://localhost:5173) or try the
 music. YouTube can refuse to play songs on a bare IP address.
 
 Lurkle is a SolidJS and TypeScript app served as static files. A small
-Cloudflare Worker handles `/api/music` and `/api/mal`. You don't need to set up
+Cloudflare Worker handles music, MyAnimeList, game metadata and the emulator page. You don't need to set up
 a database or supply any API keys to deploy it.
 
 To host your own copy on Cloudflare Workers, check the Worker name in
@@ -334,29 +319,16 @@ for a comparison with the old app.
   **Clear all** in Settings removes them.
 - Lurkle sets no cookies and has no analytics. YouTube's player loads only
   when you play music.
-- Keys go straight to the service they belong to. The MyAnimeList client ID
+- When configured, IGDB credentials pass through `/api/game-details` to Twitch.
+  The Worker temporarily caches the app token in memory and uses it for IGDB.
+  Hasheous receives only hashes. Use a trusted deployment and protect any
+  unencrypted backup that includes API keys.
+- The MyAnimeList client ID
   passes through `/api/mal` because MyAnimeList blocks browsers. The Worker
   doesn't store it. OMDb, MDBList, Watchmode and older TMDB keys travel in
   request URLs, so they can appear in network logs.
 - `/api/music` receives only Music lookups, such as searches and the region.
   Public responses can be cached.
-
-## Limitations
-
-- **YouTube Music has no public API.** Lurkle uses the one its website uses,
-  without an account. It can change at any time. Everything that depends on it
-  is in `server/youtube-music.ts`.
-- **Radio and TV streams** come from public lists. Some channels are offline
-  or only work in their own country. Others use HTTP or block requests from
-  other sites. The media player button in the playback bar downloads a
-  playlist for VLC or mpv.
-- **New TV channels** appear when you rebuild the site.
-- **Hiding the music video** goes beyond YouTube's embed rules, which ask for a
-  visible player. The video shows by default, and hiding it is up to you.
-
-See the [feature list](docs/features.md) and [testing notes](docs/limitations.md)
-for what works and what still needs checking, including Safari and live
-services that require a key.
 
 ## Credits
 

@@ -10,6 +10,8 @@ class MockImage {
   }
   complete = true;
   naturalWidth = 20;
+  src = "";
+  onerror?: () => void;
   onload?: () => void;
   animate = vi.fn(() => ({}));
   remove = vi.fn();
@@ -71,5 +73,30 @@ it("keeps the preview until the delayed backdrop fades over it", () => {
     expect.objectContaining({ duration: 420 }),
   );
   expect(images[0].remove).not.toHaveBeenCalled();
+  dispose();
+});
+
+it("falls back from missing box art to the title screen and then gameplay", () => {
+  vi.stubGlobal("Image", MockImage);
+  const append = vi.fn();
+  const layer = { append, replaceChildren: vi.fn() } as unknown as HTMLDivElement;
+  const poster = [
+    "https://example.org/box",
+    "https://example.org/title",
+    "https://example.org/snap",
+  ];
+  const dispose = createRoot((stop) => {
+    createBackdrop(() => layer, { poster });
+    return stop;
+  });
+  flush();
+  const preview = images[0];
+  expect(preview.src).toBe(poster[0]);
+  preview.onerror?.();
+  expect(preview.src).toBe(poster[1]);
+  preview.onerror?.();
+  expect(preview.src).toBe(poster[2]);
+  preview.onload?.();
+  expect(append).toHaveBeenCalledExactlyOnceWith(preview);
   dispose();
 });

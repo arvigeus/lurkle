@@ -18,6 +18,18 @@ What doesn't work, what is weaker than it looks, and what was not checked.
 | Catalog answers are read field by field, not validated by schema | A changed answer shape shows missing fields instead of an error; `getJson` returns it typed by trust | Schemas per catalog, at the cost of size                             |
 | Solid Router warns `RUN_WITH_ANCESTOR_OWNER` in development      | Console noise only; it comes from the router's lazy-route memos, not app code                        | A router release that creates them up front                          |
 
+## Games
+
+- A system can support imports without a libretro catalog. Archives and modified
+  dumps may have no hash match. Metadata lookup failures leave Play available.
+- A title slug can open a different edition. Platform filters narrow the list
+  of providers but do not verify that a remote game exists.
+- Large games can exceed browser memory or storage. Keep original ROMs, BIOS
+  files and saves separately. Backups cover game favorites and web links.
+- RomM requires credentialed CORS and a usable browser session. Direct ROM
+  servers must permit cross-origin downloads. Live private servers and
+  firmware-dependent gameplay are outside the automated tests.
+
 ## Not checked
 
 | What                                                                        | What was checked instead                                                             |

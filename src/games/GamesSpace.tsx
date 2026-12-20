@@ -1,19 +1,33 @@
+import { createFirmware } from "./firmware";
 import { threadedCores } from "./systems";
 import { useSearchParams, useLocation } from "@solidjs/router";
 import { AppContext } from "../app/context";
-import { param, rememberedSearch } from "../browse/address";
-import { createEffect, useContext, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { asFilters, param, rememberedSearch, sameJson } from "../browse/address";
+import { cleanFilters } from "../browse/fields";
+import { installed, gameFields, matchesGame } from "./filters";
+import {
+  lazy,
+  createEffect,
+  useContext,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { webMetadata, storeGame, library, readGames, saved, setSaved, type Entry } from "./library";
 import { del } from "idb-keyval";
 import X from "@lucide/solid/icons/x";
 import Plus from "@lucide/solid/icons/plus";
 import Check from "@lucide/solid/icons/check";
+import { PlayMenu } from "./PlayMenu";
 import Play from "@lucide/solid/icons/play";
-import Upload from "@lucide/solid/icons/upload";
-import ExternalLink from "@lucide/solid/icons/external-link";
 import Star from "@lucide/solid/icons/star";
+import { ACTION_ICON } from "../title/parts";
+import Pencil from "@lucide/solid/icons/pencil";
+import Trash from "@lucide/solid/icons/trash";
 import { Toolbar } from "../browse/Toolbar";
-import { GRID } from "../browse/TitleCard";
+import { CARD_SUBTITLE, CARD_TITLE, GRID, POSTER } from "../browse/TitleCard";
 import { Dialog } from "../ui/Dialog";
 import { GamePage, GameArt, systemLabel } from "./GamePage";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
@@ -27,15 +41,9 @@ import {
   type Game,
 } from "./catalog";
 
-const installed = (g: Game) => !!(g.file || g.url);
+const FilterDialog = lazy(() => import("../browse/FilterDialog"));
 const pageSize = 60;
 const catalogSystems = systems.filter((s) => s.catalog);
-const views = [
-  { value: "", label: "All games" },
-  { value: "installed", label: "Installed" },
-  { value: "missing", label: "Not installed" },
-];
-
 export default function GamesSpace() {
   const [catalog, setCatalog] = createSignal(new Map<string, Game>());
 
@@ -49,8 +57,6 @@ export default function GamesSpace() {
     const value = param(search, "system");
     return value === "Web" || systems.some((system) => system.name === value) ? value : "";
   };
-  const status = () =>
-    views.find((view) => view.value === param(search, "installation"))?.value ?? "";
   const [progress, setProgress] = createSignal("");
   const [report, setReport] = createSignal("");
   createEffect(
@@ -63,7 +69,7 @@ export default function GamesSpace() {
   );
   const [stars, setStars] = createSignal(false);
   const [limit, setLimit] = createSignal(pageSize);
-  type View = "" | "add" | "edit" | "play";
+  type View = "" | "filters" | "add" | "edit" | "play";
   const [modal, setModal] = createSignal<View>("");
   const selected = () => param(search, "game");
   function openGame(id: string) {
@@ -72,7 +78,7 @@ export default function GamesSpace() {
   }
   function closeGame() {
     show("");
-    setSearch({ game: undefined }, { replace: true });
+    setSearch({ game: undefined, tab: undefined }, { replace: true });
   }
   const [error, setError] = createSignal("");
   const [storageError, setStorageError] = createSignal(false);
@@ -84,7 +90,17 @@ export default function GamesSpace() {
     setLimit(pageSize);
     scroll.scrollTop = 0;
   }
+  const [playing, setPlaying] = createSignal<Entry>();
+  function play(game: Entry, tab?: Window) {
+    if (threadedCores.includes(systems.find((s) => s.name === game.system)?.core ?? "")) {
+      openThreadedPlayer(game, firmware.state().file, tab);
+    } else {
+      setPlaying(game);
+      show("play");
+    }
+  }
   function show(view: View) {
+    if (view !== "play") setPlaying(undefined);
     setError("");
     setReport("");
     if (view === "add") setImportSystem(platform() === "Web" ? "" : platform());
@@ -123,7 +139,6 @@ export default function GamesSpace() {
     }
   }
   const [importSystem, setImportSystem] = createSignal("");
-  const [bios, setBios] = createSignal<File | undefined>(() => (selected(), undefined));
   const all = createMemo(() => {
     const games = new Map<string, Entry>(catalog());
     for (const [id, entry] of saved()) {
@@ -132,7 +147,10 @@ export default function GamesSpace() {
     }
     return games;
   });
+  const fields = gameFields(() => all().values());
+  const filters = createMemo(() => cleanFilters(asFilters(search), fields), { equals: sameJson });
   const current = () => all().get(selected());
+  const firmware = createFirmware(() => current()?.system);
   const sorted = createMemo(() =>
     Array.from(all().values()).sort(
       (a, b) => Number(installed(b)) - Number(installed(a)) || a.title.localeCompare(b.title),
@@ -141,10 +159,12 @@ export default function GamesSpace() {
   const filtered = createMemo(() => {
     const term = query().toLowerCase();
     const list = sorted();
+    const active = filters();
+    const system = platform();
     return list.filter(
       (g) =>
-        (!platform() || platform() === g.system) &&
-        (!status() || installed(g) === (status() === "installed")) &&
+        (!system || system === g.system) &&
+        matchesGame(g, active) &&
         (!stars() || g.favorite) &&
         g.title.toLowerCase().includes(term),
     );
@@ -280,46 +300,12 @@ export default function GamesSpace() {
     });
   }
   const editing = () => (modal() === "edit" ? current() : undefined);
-  function upload(compact = false) {
-    return (
-      <label
-        class={
-          compact
-            ? "btn btn-primary relative min-h-11 min-w-32 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
-            : "block space-y-2"
-        }
-      >
-        {compact && <Upload size={19} aria-hidden="true" />}
-        <span class="font-semibold">{compact ? "Add ROM" : "Add ROMs"}</span>
-        <input
-          class={
-            compact
-              ? "absolute inset-0 size-full cursor-pointer opacity-0"
-              : "field file:mr-3 file:text-accent"
-          }
-          type="file"
-          multiple={!compact}
-          disabled={!ready() || busy()}
-          // The Files picker can disable unknown ROM extensions. Validate after selection.
-          onChange={(e) => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = "";
-            void install(files);
-          }}
-        />
-        <Show when={!compact}>
-          <span class="block text-sm text-muted">
-            Choose files up to 1 GiB each. Select a system for shared formats like .bin, .iso and
-            .zip. Each checksum identifies a game. Files stay in this browser and clearing site data
-            removes them.
-          </span>
-          <span class="block text-sm text-accent" role="status">
-            {progress() || report()}
-          </span>
-        </Show>
-      </label>
-    );
+  function importFiles(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    void install(files);
   }
+  let romInput!: HTMLInputElement;
   return (
     <div class="absolute inset-0 flex flex-col">
       <div class="contents" inert={!!current()}>
@@ -361,37 +347,17 @@ export default function GamesSpace() {
             setStars((v) => !v);
             reset();
           }}
+          filtersActive={Object.keys(filters()).length > 0}
+          onFilters={() => show("filters")}
           tools={
-            <>
-              <label class="relative inline-flex h-11 min-w-0 items-center gap-1 rounded-control px-1 hover:bg-white/5 has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-accent max-md:max-w-[30vw]">
-                <span class="truncate" aria-hidden="true">
-                  {views.find((view) => view.value === status())?.label ?? "All games"}
-                </span>
-                <ChevronDown size={15} class="shrink-0" aria-hidden="true" />
-                <select
-                  aria-label="Installation"
-                  class="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 [&_option]:bg-panel"
-                  onChange={(event) => {
-                    setSearch({ installation: event.currentTarget.value || undefined });
-                    reset();
-                  }}
-                >
-                  {views.map((view) => (
-                    <option value={view.value} selected={status() === view.value}>
-                      {view.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                class="icon-btn"
-                title="Add game"
-                aria-label="Add game"
-                onClick={() => show("add")}
-              >
-                <Plus size={22} />
-              </button>
-            </>
+            <button
+              class="icon-btn"
+              title="Add game"
+              aria-label="Add game"
+              onClick={() => show("add")}
+            >
+              <Plus size={22} />
+            </button>
           }
         />
         <div ref={scroll} class="scrollbar-thin min-h-0 flex-1 overflow-auto">
@@ -416,15 +382,12 @@ export default function GamesSpace() {
                 {(g) => (
                   <button
                     title={gameHoverText(g())}
-                    class="group relative flex min-w-0 flex-col text-left hover:text-accent"
+                    class="group relative block min-w-0 text-left"
                     onClick={() => {
                       openGame(g().id);
                     }}
                   >
-                    <GameArt
-                      game={g()}
-                      class="aspect-square w-full transition-[filter] group-hover:brightness-110"
-                    />
+                    <GameArt game={g()} class={POSTER} />
                     <Show when={installed(g())}>
                       <span
                         class="absolute top-2 left-2 rounded bg-deep/90 p-1 text-accent"
@@ -435,8 +398,8 @@ export default function GamesSpace() {
                         <Check size={18} aria-hidden="true" />
                       </span>
                     </Show>
-                    <span class="mt-2 line-clamp-2 font-semibold">{g().title}</span>
-                    <span class="text-sm text-muted">{systemLabel(g().system)}</span>
+                    <span class={CARD_TITLE}>{g().title}</span>
+                    <small class={CARD_SUBTITLE}>{systemLabel(g().system)}</small>
                   </button>
                 )}
               </For>
@@ -445,6 +408,17 @@ export default function GamesSpace() {
           </div>
         </div>
       </div>
+      <Show when={modal() === "filters"}>
+        <FilterDialog
+          fields={fields}
+          values={filters()}
+          onApply={(values) => {
+            setSearch(values);
+            reset();
+          }}
+          onClose={() => show("")}
+        />
+      </Show>
       <Show when={modal() === "add" || modal() === "edit"}>
         <Dialog title={editing() ? "Edit web game" : "Add game"} onClose={() => show("")}>
           <div class="mt-5 space-y-6">
@@ -462,7 +436,24 @@ export default function GamesSpace() {
                   </option>
                 ))}
               </select>
-              {upload()}
+              <label class="block space-y-2">
+                <span class="font-semibold">Add ROMs</span>
+                <input
+                  type="file"
+                  multiple
+                  class="field file:mr-3 file:text-accent"
+                  disabled={!ready() || busy()}
+                  onChange={(e) => importFiles(e.currentTarget)}
+                />
+                <span class="block text-sm text-muted">
+                  Choose files up to 1 GiB each. Select a system for shared formats like .bin, .iso
+                  and .zip. Each checksum identifies a game. Files stay in this browser and clearing
+                  site data removes them.
+                </span>
+                <span class="block text-sm text-accent" role="status">
+                  {progress() || report()}
+                </span>
+              </label>
             </Show>
             <form
               class="space-y-3 border-t border-line pt-5"
@@ -504,93 +495,107 @@ export default function GamesSpace() {
       <Show when={current()}>
         {(game) => (
           <>
-            <GamePage game={game()} back={closeGame}>
-              <div class="space-y-4">
-                <div class="flex flex-wrap items-center gap-2">
-                  <Show when={!installed(game())}>{upload(true)}</Show>
+            <GamePage
+              firmware={firmware}
+              game={game()}
+              back={closeGame}
+              favorite={
+                <button
+                  aria-label="Favorite"
+                  aria-pressed={game().favorite ? "true" : "false"}
+                  class={["icon-btn", ACTION_ICON]}
+                  disabled={!ready() || busy()}
+                  onClick={() => void save({ ...game(), favorite: !game().favorite })}
+                >
+                  <Star size={20} fill={game().favorite ? "currentColor" : "none"} />
+                </button>
+              }
+              actions={(igdb, year) => (
+                <>
+                  <Show
+                    when={!game().url}
+                    fallback={
+                      <button
+                        class="btn btn-primary min-h-10"
+                        title="Play in a new tab"
+                        onClick={() => {
+                          const url = secure(game().url);
+                          if (url) openExternal(url);
+                        }}
+                      >
+                        <Play size={21} />
+                        Play
+                      </button>
+                    }
+                  >
+                    <input
+                      hidden
+                      ref={romInput}
+                      type="file"
+                      onChange={(e) => importFiles(e.currentTarget)}
+                    />
+                    <PlayMenu
+                      igdb={igdb()}
+                      year={year()}
+                      game={game()}
+                      pending={firmware.state().pending}
+                      play={play}
+                      addRom={() => romInput.click()}
+                      canImport={ready() && !busy()}
+                    />
+                  </Show>
                   <Show when={installed(game())}>
-                    <button
-                      class="btn btn-primary min-h-11 min-w-32"
-                      onClick={() => {
-                        const url = secure(game().url);
-                        if (url) {
-                          openExternal(url);
-                        } else if (
-                          threadedCores.includes(
-                            systems.find((s) => s.name === game().system)?.core ?? "",
-                          )
-                        ) {
-                          openThreadedPlayer(game(), bios());
-                        } else show("play");
-                      }}
-                    >
-                      {game().url ? (
-                        <ExternalLink size={18} aria-hidden="true" />
-                      ) : (
-                        <Play fill="currentColor" size={21} aria-hidden="true" />
-                      )}
-                      {game().url ? "Open in new tab" : "Play"}
-                    </button>
                     <Show when={game().url}>
-                      <button class="btn" onClick={() => show("edit")}>
-                        Edit
+                      <button
+                        class={["icon-btn", ACTION_ICON]}
+                        aria-label="Edit"
+                        title="Edit"
+                        onClick={() => show("edit")}
+                      >
+                        <Pencil size={18} />
                       </button>
                     </Show>
                     <button
-                      class="btn"
+                      class={["icon-btn", ACTION_ICON]}
+                      title="Remove"
+                      aria-label="Remove"
                       disabled={busy()}
                       onClick={() => {
                         if (confirm("Remove this game and its favorite from this browser?"))
                           void save(game(), true);
                       }}
                     >
-                      Remove
+                      <Trash size={18} />
                     </button>
                   </Show>
-                  <button
-                    aria-label="Favorite"
-                    aria-pressed={game().favorite ? "true" : "false"}
-                    class="icon-btn"
-                    disabled={!ready() || busy()}
-                    onClick={() => void save({ ...game(), favorite: !game().favorite })}
-                  >
-                    <Star size={20} />
-                  </button>
-                </div>
-                <Show when={game().url}>
-                  <p class="text-sm text-muted">{game().url}</p>
-                </Show>
-                <Show when={game().file}>
-                  <details class="text-sm text-muted">
-                    <summary class="cursor-pointer hover:text-fg">ROM details and BIOS</summary>
-                    <div class="mt-3 space-y-3">
-                      <p>{game().file?.name}</p>
-                      <label class="block text-sm text-muted">
-                        Optional BIOS ZIP for this session
-                        <input
-                          class="field"
-                          type="file"
-                          accept=".zip"
-                          onChange={(e) => setBios(e.currentTarget.files?.[0])}
-                        />
-                      </label>
-                      <p class="text-sm text-muted">
-                        Start this console online once to cache the emulator for offline play on
-                        this device.
-                      </p>
-                    </div>
-                  </details>
-                </Show>
-                <Show when={progress()}>
-                  <p role="status">{progress()}</p>
-                </Show>
+                </>
+              )}
+            >
+              <Show when={game().url}>
+                <p class="text-sm text-muted">{game().url}</p>
+              </Show>
+              <Show when={firmware.state().error}>
+                {(message) => (
+                  <p class="text-danger" role="alert">
+                    {message()}
+                  </p>
+                )}
+              </Show>
+              <Show when={progress()}>
+                <p role="status">{progress()}</p>
+              </Show>
+              <Show when={error()}>
                 <p role="alert" class="text-danger whitespace-pre-line wrap-anywhere">
                   {error()}
                 </p>
-              </div>
+              </Show>
             </GamePage>
             <Show when={modal() === "play"}>
-              <GamePlayer bios={bios()} game={game()} onClose={() => show("")} />
+              <GamePlayer
+                bios={firmware.state().file}
+                game={playing() ?? game()}
+                onClose={() => show("")}
+              />
             </Show>
           </>
         )}
@@ -606,7 +611,7 @@ function playerData(game: Entry, bios?: File) {
 }
 
 // Threaded cores need a top-level isolated document. COOP severs window.opener.
-function openThreadedPlayer(game: Entry, bios?: File) {
+function openThreadedPlayer(game: Entry, bios?: File, tab?: Window) {
   const token = crypto.randomUUID();
   const channel = new BroadcastChannel(token);
   const timer = setTimeout(() => channel.close(), 120000);
@@ -617,7 +622,9 @@ function openThreadedPlayer(game: Entry, bios?: File) {
       channel.close();
     }
   };
-  window.open("/api/game-player#" + token, "_blank", "noopener");
+  const url = "/api/game-player#" + token;
+  if (tab) tab.location.replace(new URL(url, location.origin).href);
+  else window.open(url, "_blank", "noopener");
 }
 
 function GamePlayer(props: { bios?: File; game: Entry; onClose: () => void }) {

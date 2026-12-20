@@ -7,7 +7,9 @@
     "mdblist": "replace-with-your-mdblist-key",
     "mal": "replace-with-your-mal-key",
     "watchmode": "replace-with-your-watchmode-key",
-    "opensubtitles": "replace-with-your-opensubtitles-key"
+    "opensubtitles": "replace-with-your-opensubtitles-key",
+    "igdbClientId": "replace-with-your-twitch-client-id",
+    "igdbClientSecret": "replace-with-your-twitch-client-secret"
   },
   "playlist": "PLyourPlaylistID",
   "providerListUrl": "https://example.org/lurkle-providers.json",

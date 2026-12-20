@@ -201,7 +201,7 @@ describe("provider lists", () => {
     ["no providers", "[]", /no providers/],
     [
       "an unknown space",
-      JSON.stringify([{ space: "Games", name: "x", url: "https://x.example/{id}" }]),
+      JSON.stringify([{ space: "Podcasts", name: "x", url: "https://x.example/{id}" }]),
       /Provider 1/,
     ],
     [
