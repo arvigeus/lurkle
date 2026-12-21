@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "packageManager": "npm@12.2.3",
   "scripts": {
     "dev": "vp dev",
     "build": "tsc -b && vp build",
