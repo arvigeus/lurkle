@@ -213,7 +213,6 @@ export async function bookAuthor(key: string, signal: AbortSignal) {
   return {
     name: x.name,
     bio: text(x.bio),
-    link: API + "/authors/" + key,
     art: photo ? "https://covers.openlibrary.org/a/id/" + photo + "-M.jpg" : undefined,
   };
 }

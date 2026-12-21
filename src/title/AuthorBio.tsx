@@ -11,9 +11,6 @@ export function AuthorBio(props: { author: Awaited<ReturnType<typeof bookAuthor>
         <p class="leading-relaxed whitespace-pre-line text-muted">
           {author().bio ?? "Open Library has no biography."}
         </p>
-        <a class="link text-sm" href={author().link} target="_blank" rel="noopener noreferrer">
-          All works on Open Library
-        </a>
       </div>
     </div>
   );

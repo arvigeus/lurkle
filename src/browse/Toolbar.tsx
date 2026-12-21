@@ -27,6 +27,7 @@ export function Toolbar(props: {
   tools?: JSX.Element;
   /** Read the current text even before the delayed catalog search runs. */
   searchTools?: (draft: () => string) => JSX.Element;
+  hideFavoritesOnMobileSearch?: boolean;
   onCloseSearch?: () => void;
 }) {
   let input: HTMLInputElement | undefined;
@@ -144,7 +145,7 @@ export function Toolbar(props: {
         </Show>
         <button
           type="button"
-          class="icon-btn"
+          class={["icon-btn", open() && props.hideFavoritesOnMobileSearch && "max-[30rem]:hidden"]}
           aria-label="Favorites"
           title="Favorites"
           aria-pressed={props.favorites ? "true" : "false"}

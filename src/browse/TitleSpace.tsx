@@ -7,6 +7,7 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } from "solid-js";
+import Globe from "@lucide/solid/icons/globe";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { AppContext } from "../app/context";
 import { bookSearchProviders, bookSearchUrl } from "../providers/provider";
@@ -150,6 +151,7 @@ export default function TitleSpace(props: RouteSectionProps) {
             (favorites() ? "favorites" : mode()?.[0] ? mode()![1].toLowerCase() : noun())
           }
           query={base().query}
+          hideFavoritesOnMobileSearch={destinations().length > 0}
           searchTools={
             modes().length || destinations().length
               ? (draft) => (
@@ -157,7 +159,7 @@ export default function TitleSpace(props: RouteSectionProps) {
                     <Show when={modes().length > 0}>
                       <select
                         aria-label="Search by"
-                        class="h-11 min-w-0 max-w-[29vw] rounded-control bg-transparent px-1 hover:bg-white/5 [&_option]:bg-panel"
+                        class="h-11 min-w-0 max-w-[29vw] max-[30rem]:field-sizing-content rounded-control bg-transparent px-1 hover:bg-white/5 [&_option]:bg-panel"
                         onChange={(e) => setSearch({ by: e.currentTarget.value || undefined })}
                       >
                         <For each={modes()}>
@@ -176,7 +178,9 @@ export default function TitleSpace(props: RouteSectionProps) {
                         class="flex h-11 items-center gap-1 rounded-control px-1 hover:bg-white/5 disabled:opacity-50"
                         label={
                           <>
-                            <span class="max-sm:sr-only">Search on…</span> <ChevronDown size={16} />
+                            <Globe size={18} class="min-[23rem]:hidden" aria-hidden="true" />
+                            <span class="max-[23rem]:sr-only">Search on…</span>
+                            <ChevronDown size={16} />
                           </>
                         }
                       >
