@@ -5,7 +5,7 @@ import { postJson, ServiceError } from "../lib/http";
 import { joinInfo, plainText } from "../lib/text";
 import { youtubeVideo } from "../lib/url";
 import type { Book, Title } from "../media";
-import type { Filters, Page, TitleDetails } from "./types";
+import type { Filters, Page, Person, TitleDetails } from "./types";
 
 const API = "https://graphql.anilist.co";
 
@@ -346,5 +346,85 @@ export async function anilistStaff(id: number, page: number, signal: AbortSignal
     items: staffCredits(characterMedia.edges, staffMedia.edges),
     next:
       characterMedia.pageInfo.hasNextPage || staffMedia.pageInfo.hasNextPage ? page + 1 : undefined,
+  };
+}
+
+export async function searchAnilistPeople(
+  kind: "characters" | "staff",
+  search: string,
+  manga: boolean,
+  page: number,
+  signal: AbortSignal,
+): Promise<Page<Person>> {
+  type Entry = {
+    id: number;
+    name: { full: string; native?: string };
+    image?: { medium?: string };
+    primaryOccupations?: string[];
+  };
+  const staff = kind === "staff";
+  const { Page } = await graphql<{
+    Page: { pageInfo: { hasNextPage: boolean }; results: Entry[] };
+  }>(
+    `query($page:Int!,$search:String!){
+ Page(page:$page,perPage:24){pageInfo{hasNextPage}
+ results:${kind}(search:$search){id name{full native} image{medium} ${staff ? "primaryOccupations" : ""}}}}`,
+    { page, search },
+    signal,
+  );
+  return {
+    items: Page.results.map((p) => ({
+      name: p.name.full || p.name.native || "Unknown",
+      role: p.primaryOccupations?.join(", ") || p.name.native,
+      art: p.image?.medium,
+      manga,
+      ...(staff ? { anilistStaff: p.id } : { anilistCharacter: p.id }),
+    })),
+    next: Page.pageInfo.hasNextPage ? page + 1 : undefined,
+  };
+}
+
+// Anime staff have separate voice and production credits in anilistStaff.
+// Characters and manga staff each have one media connection.
+export async function anilistAppearances(
+  id: number,
+  character: boolean,
+  manga: boolean,
+  page: number,
+  signal: AbortSignal,
+) {
+  type Edge = { node: Media | Manga | null; staffRole?: string; characterRole?: string };
+  const fields = character ? "name{native alternative} description(asHtml:true)" : PROFILE_FIELDS;
+  const data = await graphql<{
+    person:
+      | (Partial<StaffProfile> & { works: { pageInfo: { hasNextPage: boolean }; edges: Edge[] } })
+      | null;
+  }>(
+    `query($id:Int!,$page:Int!){person:${character ? "Character" : "Staff"}(id:$id){
+ ${page === 1 ? fields : ""}
+ works:${character ? "media" : "staffMedia"}(type:${manga ? "MANGA" : "ANIME"},page:$page,perPage:25,sort:[START_DATE_DESC]){
+ pageInfo{hasNextPage} edges{${character ? "characterRole" : "staffRole"} node{${manga ? MANGA_FIELDS + " isAdult format" : WORK_FIELDS}}}}
+ }}`,
+    { id, page },
+    signal,
+  );
+  if (!data.person) throw new ServiceError("AniList couldn’t load this profile.");
+  const { works, ...profile } = data.person;
+  const items = works.edges.flatMap(({ node, characterRole, staffRole }) => {
+    if (!node || node.isAdult || node.format === "MUSIC") return [];
+    const item =
+      "staff" in node
+        ? mangaBook(node)
+        : title(node, node.format === "MOVIE" ? "movies" : "series");
+    if (!item) return [];
+    const job = characterRole
+      ? characterRole[0] + characterRole.slice(1).toLowerCase()
+      : staffRole || "Staff";
+    return [{ title: item, job, date: node.startDate?.year ?? 0 }];
+  });
+  return {
+    profile: profile.name ? { ...profile, name: profile.name } : undefined,
+    items,
+    next: works.pageInfo.hasNextPage ? page + 1 : undefined,
   };
 }

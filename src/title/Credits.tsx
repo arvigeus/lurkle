@@ -6,7 +6,7 @@ import { Profile } from "./Profile";
 import { secure } from "../lib/url";
 import { createFeed } from "../browse/feed";
 import { FeedFooter } from "../browse/FeedFooter";
-import type { Title } from "../media";
+import { itemKey, type Book, type Title } from "../media";
 import { GRID, TitleCard } from "../browse/TitleCard";
 import type { Person } from "../sources/types";
 import { Art } from "../ui/Art";
@@ -51,7 +51,7 @@ export function People(props: { people: Person[]; search: string }) {
             const link = secure(p.link);
             return (
               <li class="min-w-0">
-                {p.tmdbPerson || p.anilistStaff ? (
+                {p.tmdbPerson || p.tvmazePerson || p.anilistStaff || p.anilistCharacter ? (
                   <button
                     type="button"
                     class="block w-full text-left hover:text-accent"
@@ -117,14 +117,26 @@ function PersonDialog(props: { person: Person; search: string; onClose: () => vo
         }
       >
         <Show
-          when={props.person.anilistStaff}
+          when={props.person.anilistStaff ?? props.person.anilistCharacter}
           fallback={
-            <Show when={props.person.tmdbPerson}>
-              {(id) => <TmdbCredits id={id()} search={props.search} />}
-            </Show>
+            <>
+              <Show when={props.person.tvmazePerson}>
+                {(id) => <TvmazeCredits id={id()} search={props.search} />}
+              </Show>
+              <Show when={props.person.tmdbPerson}>
+                {(id) => <TmdbCredits id={id()} search={props.search} />}
+              </Show>
+            </>
           }
         >
-          {(id) => <AnimeCredits id={id()} search={props.search} />}
+          {(id) => (
+            <AnimeCredits
+              id={id()}
+              character={!!props.person.anilistCharacter}
+              manga={!!props.person.manga}
+              search={props.search}
+            />
+          )}
         </Show>
       </div>
     </Dialog>
@@ -147,24 +159,37 @@ function TmdbCredits(props: CreditsProps) {
   );
 }
 
-type Credit = { title: Title; job: string; character?: string };
-function AnimeCredits(props: CreditsProps) {
+type Credit = { title: Title | Book; job: string; character?: string };
+function AnimeCredits(props: CreditsProps & { character: boolean; manga: boolean }) {
   const [profile, setProfile] = createSignal<StaffProfile>();
   const feed = createFeed<Credit & { date: number }>(
     async (cursor, signal) => {
-      const { anilistStaff } = await import("../sources/anilist");
-      const result = await anilistStaff(props.id, Number(cursor ?? 1), signal);
+      const { anilistStaff, anilistAppearances } = await import("../sources/anilist");
+      const result =
+        props.character || props.manga
+          ? await anilistAppearances(
+              props.id,
+              props.character,
+              props.manga,
+              Number(cursor ?? 1),
+              signal,
+            )
+          : await anilistStaff(props.id, Number(cursor ?? 1), signal);
       if (!cursor && !signal.aborted) setProfile(result.profile);
       return result;
     },
-    { key: (c) => JSON.stringify([c.title.anilistId, c.job, c.character]) },
+    { key: (c) => JSON.stringify([itemKey(c.title), c.job, c.character]) },
   );
   const sorted = createMemo(() => [...feed.items()].sort((a, b) => b.date - a.date));
   return (
     <>
       <Show when={profile()}>{(person) => <Profile person={person()} />}</Show>
       <Works credits={sorted()} search={props.search} />
-      <FeedFooter feed={feed} loading="Loading credits…" empty="No anime credits listed." />
+      <FeedFooter
+        feed={feed}
+        loading="Loading credits…"
+        empty={props.manga ? "No manga credits listed." : "No anime credits listed."}
+      />
     </>
   );
 }
@@ -199,5 +224,18 @@ function Works(props: { biography?: string; credits: Credit[]; search: string })
         </For>
       </div>
     </>
+  );
+}
+
+function TvmazeCredits(props: CreditsProps) {
+  const data = createFetch(async (signal) =>
+    (await import("../sources/tvmaze")).tvmazeCredits(props.id, signal),
+  );
+  return (
+    <Section loading="Loading credits…">
+      <Show when={data().length} fallback="No regular cast or crew credits listed.">
+        <Works credits={data()} search={props.search} />
+      </Show>
+    </Section>
   );
 }

@@ -3,7 +3,14 @@ import { getJson, ServiceError } from "../lib/http";
 import { plainText, yearOf } from "../lib/text";
 import type { Title } from "../media";
 import { filterTitles } from "./filmFilters";
-import { PAGE_SIZE, type Episode, type Filters, type Page, type TitleDetails } from "./types";
+import {
+  PAGE_SIZE,
+  type Episode,
+  type Filters,
+  type Page,
+  type Person,
+  type TitleDetails,
+} from "./types";
 
 const API = "https://api.tvmaze.com/";
 
@@ -201,4 +208,43 @@ export async function tvmazeEpisodes(
       date: x.airdate,
       art: x.image?.medium,
     }));
+}
+
+export async function searchTvmazePeople(
+  query: string,
+  signal: AbortSignal,
+): Promise<Page<Person>> {
+  const rows = await getJson<
+    { person: { id: number; name: string; image?: Show["image"]; birthday?: string | null } }[]
+  >(API + "search/people?q=" + encodeURIComponent(query), { signal });
+  return {
+    items: rows.map(({ person: p }) => ({
+      name: p.name,
+      art: p.image?.medium,
+      role: p.birthday?.slice(0, 4),
+      tvmazePerson: p.id,
+    })),
+  };
+}
+
+export async function tvmazeCredits(id: number, signal: AbortSignal) {
+  const credits = await Promise.all(
+    ["cast", "crew"].map(async (kind) => {
+      const rows = await getJson<{ type?: string; _embedded?: { show?: Show } }[]>(
+        API + "people/" + id + "/" + kind + "credits?embed=show",
+        { signal },
+      );
+      const seen = new Set<string>();
+      return rows.flatMap((row) => {
+        const show = row._embedded?.show;
+        if (!show) return [];
+        const job = row.type || "Cast";
+        const key = show.id + "-" + job;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ title: title(show), job }];
+      });
+    }),
+  );
+  return credits.flat();
 }

@@ -25,7 +25,8 @@ function without(search: string, keys: readonly string[]): string {
 export const listSearch = (search: string) => without(search, TITLE_PARAMS);
 
 /** What a space's header link reopens: catalog and filters, not the search or favorites. */
-export const rememberedSearch = (search: string) => without(search, ["q", "view", ...TITLE_PARAMS]);
+export const rememberedSearch = (search: string) =>
+  without(search, ["q", "by", "view", ...TITLE_PARAMS]);
 
 /** Order-independent comparison for memos of plain data. */
 export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

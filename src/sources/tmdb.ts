@@ -327,3 +327,20 @@ export async function tmdbWatchServices(
   );
   return results.map((x) => ({ value: String(x.provider_id), label: x.provider_name }));
 }
+
+export async function searchTmdbPeople(
+  query: string,
+  page: number,
+  token: string,
+  signal: AbortSignal,
+): Promise<Page<Person>> {
+  const params = new URLSearchParams({ query, page: String(page), include_adult: "false" });
+  const data = await tmdb<{
+    results: (TmdbPerson & { known_for_department?: string })[];
+    total_pages: number;
+  }>("search/person?" + params, token, signal);
+  return {
+    items: data.results.map((p) => ({ ...person(p), role: p.known_for_department })),
+    next: page < Math.min(data.total_pages, 500) ? page + 1 : undefined,
+  };
+}

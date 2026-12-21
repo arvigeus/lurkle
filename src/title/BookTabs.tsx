@@ -6,7 +6,7 @@ import { listSearch } from "../browse/address";
 import { createFetch } from "../lib/fetching";
 import type { Book } from "../media";
 import { authorWorks, bookAuthor, bookEditions, type BookDetails } from "../sources/openlibrary";
-import { Art } from "../ui/Art";
+import { AuthorBio } from "./AuthorBio";
 import { Lightbox } from "../ui/Lightbox";
 import { Section } from "../ui/Status";
 import { People } from "./Credits";
@@ -113,24 +113,6 @@ function Author(props: { authorKey: string }) {
           </section>
         </Show>
       </Section>
-    </div>
-  );
-}
-
-function AuthorBio(props: { author: Awaited<ReturnType<typeof bookAuthor>> }) {
-  const author = () => props.author;
-  return (
-    <div class="flex max-w-[75ch] gap-6 max-sm:flex-col">
-      <Art src={author().art} name={author().name} class="aspect-[2/3] w-40 shrink-0" />
-      <div class="grid content-start gap-3">
-        <h3 class="text-2xl font-semibold">{author().name}</h3>
-        <p class="leading-relaxed whitespace-pre-line text-muted">
-          {author().bio ?? "Open Library has no biography."}
-        </p>
-        <a class="link text-sm" href={author().link} target="_blank" rel="noopener noreferrer">
-          All works on Open Library
-        </a>
-      </div>
     </div>
   );
 }

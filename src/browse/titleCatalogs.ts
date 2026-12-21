@@ -26,6 +26,7 @@ export interface TitleSelection {
   archive: boolean;
   manga: boolean;
   query: string;
+  searchBy?: string;
   filters: Filters;
 }
 
@@ -168,6 +169,7 @@ export async function browseTitles(
       filters,
       s.archive,
       signal,
+      s.searchBy,
     );
   if (s.anime) {
     const mal = keys.mal && (await import("../sources/mal"));
@@ -209,4 +211,27 @@ export async function browseTitles(
     await import("../sources/cinemeta")
   ).browseCinemeta(query, page, filters, signal);
   return { ...result, items: filterTitles(result.items, filters) };
+}
+
+export function searchModes(s: Omit<TitleSelection, "filters">, keys: Keys) {
+  if (s.anime || s.manga)
+    return [
+      ["", "Title"],
+      ["characters", "Characters"],
+      ["staff", "Staff"],
+    ];
+  if (s.space === "books")
+    return [
+      ["", "All"],
+      ["title", "Title"],
+      ["author", "Author"],
+      ["subject", "Subject"],
+      ["isbn", "ISBN"],
+    ];
+  if (!keys.tmdb && s.space === "movies") return [];
+  // TVmaze can search people even when OMDb handles series titles.
+  return [
+    ["", "Title"],
+    ["people", "People"],
+  ];
 }

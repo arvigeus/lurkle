@@ -74,8 +74,12 @@ function book(x: Doc, language?: string): Book {
 }
 
 /** Open Library's search syntax for the query and filters; `archive` keeps public scans only. */
-export function bookQuery(query: string, f: Filters, archive: boolean): string {
-  const terms = [query.trim()];
+export function bookQuery(query: string, f: Filters, archive: boolean, field = ""): string {
+  const text = query.trim();
+  const scoped = text && ["title", "subject", "isbn"].includes(field);
+  const terms = [
+    scoped ? field + ':"' + text.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"' : text,
+  ];
   if (f.language) terms.push("language:" + f.language.toLowerCase());
   if (f.minYear || f.maxYear)
     terms.push(`first_publish_year:[${f.minYear || "*"} TO ${f.maxYear || "*"}]`);
@@ -92,9 +96,10 @@ export async function browseBooks(
   filters: Filters,
   archive: boolean,
   signal: AbortSignal,
+  field?: string,
 ): Promise<Page<Book>> {
   const params = new URLSearchParams({
-    q: bookQuery(query, filters, archive),
+    q: bookQuery(query, filters, archive, field),
     fields: FIELDS,
     limit: String(PAGE_SIZE),
     page: String(page),
@@ -229,4 +234,31 @@ export async function bookEditions(id: string, signal: AbortSignal): Promise<Per
     art: cover(x.covers?.[0]),
     link: API + x.key,
   }));
+}
+
+export interface AuthorResult {
+  key: string;
+  name: string;
+  top_work?: string;
+  birth_date?: string;
+}
+
+export async function searchAuthors(
+  query: string,
+  page: number,
+  signal: AbortSignal,
+): Promise<Page<AuthorResult>> {
+  const params = new URLSearchParams({
+    q: query,
+    limit: String(PAGE_SIZE),
+    offset: String((page - 1) * PAGE_SIZE),
+  });
+  const data = await getJson<{ docs: AuthorResult[]; numFound: number }>(
+    API + "/search/authors.json?" + params,
+    { signal },
+  );
+  return {
+    items: data.docs.filter((a) => /^OL\d+A$/.test(a.key) && a.name),
+    next: page * PAGE_SIZE < data.numFound ? page + 1 : undefined,
+  };
 }

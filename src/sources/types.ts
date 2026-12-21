@@ -27,7 +27,10 @@ export interface Person {
   art?: string;
   /** TMDB person, whose credits can be listed. */
   tmdbPerson?: number;
+  tvmazePerson?: number;
   anilistStaff?: number;
+  anilistCharacter?: number;
+  manga?: boolean;
   link?: string;
 }
 

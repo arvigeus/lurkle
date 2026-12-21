@@ -20,9 +20,11 @@ import { FeedFooter } from "./FeedFooter";
 import { cleanFilters } from "./fields";
 import { TitleGrid } from "./TitleCard";
 import type { Keys } from "../settings/services";
-import { browseTitles, titleFields, type TitleSelection } from "./titleCatalogs";
+import { browseTitles, searchModes, titleFields, type TitleSelection } from "./titleCatalogs";
 import { Toolbar } from "./Toolbar";
 
+const AuthorFeed = lazy(() => import("./AuthorFeed"));
+const PeopleFeed = lazy(() => import("./PeopleFeed"));
 const FilterDialog = lazy(() => import("./FilterDialog"));
 
 /** The alternate catalogs each space offers in its heading, by its `catalog` address value. */
@@ -67,6 +69,8 @@ export default function TitleSpace(props: RouteSectionProps) {
     }),
     { equals: sameJson },
   );
+  const modes = createMemo(() => (favorites() ? [] : searchModes(base(), app.settings.keys())));
+  const mode = () => modes().find(([key]) => key === param(search, "by")) ?? modes()[0];
   const fields = createMemo(() =>
     titleFields(base(), app.settings.keys(), app.settings.settings().region),
   );
@@ -79,7 +83,11 @@ export default function TitleSpace(props: RouteSectionProps) {
   // A new request starts a new list: a new search, filter, catalog, key or region.
   const request = createMemo<TitleRequest>(
     () => ({
-      selection: { ...base(), filters: filters() },
+      selection: {
+        ...base(),
+        searchBy: base().query ? mode()?.[0] : undefined,
+        filters: filters(),
+      },
       keys: app.settings.keys(),
       region: app.settings.settings().region,
     }),
@@ -116,7 +124,7 @@ export default function TitleSpace(props: RouteSectionProps) {
                   aria-label={SPACE_LABEL[space()] + " catalog"}
                   class="absolute inset-0 cursor-pointer appearance-none opacity-0"
                   onChange={(event) =>
-                    setSearch({ catalog: event.currentTarget.value || undefined })
+                    setSearch({ catalog: event.currentTarget.value || undefined, by: undefined })
                   }
                 >
                   <option value="" selected={!other()} class="bg-panel text-base">
@@ -137,40 +145,63 @@ export default function TitleSpace(props: RouteSectionProps) {
               </label>
             </Show>
           }
-          searchLabel={"Search " + (favorites() ? "favorites" : noun())}
+          searchLabel={
+            "Search " +
+            (favorites() ? "favorites" : mode()?.[0] ? mode()![1].toLowerCase() : noun())
+          }
           query={base().query}
           searchTools={
-            destinations().length
+            modes().length || destinations().length
               ? (draft) => (
-                  <Menu
-                    title="Search another site in a new tab"
-                    disabled={!draft().trim()}
-                    class="flex h-11 items-center gap-1 rounded-control px-1 hover:bg-white/5 disabled:opacity-50"
-                    label={
-                      <>
-                        Search on… <ChevronDown size={16} />
-                      </>
-                    }
-                  >
-                    {/* A direct link tap works on iOS even when a select change cannot open a popup. */}
-                    <For each={destinations()}>
-                      {(provider) => (
-                        <Show
-                          when={bookSearchUrl(provider, draft())}
-                          fallback={<MenuItem disabled>{provider.name}</MenuItem>}
-                        >
-                          {(url) => <MenuItem href={url()}>{provider.name}</MenuItem>}
-                        </Show>
-                      )}
-                    </For>
-                  </Menu>
+                  <>
+                    <Show when={modes().length > 0}>
+                      <select
+                        aria-label="Search by"
+                        class="h-11 min-w-0 max-w-[29vw] rounded-control bg-transparent px-1 hover:bg-white/5 [&_option]:bg-panel"
+                        onChange={(e) => setSearch({ by: e.currentTarget.value || undefined })}
+                      >
+                        <For each={modes()}>
+                          {([key, label]) => (
+                            <option value={key} selected={key === mode()?.[0]}>
+                              {label}
+                            </option>
+                          )}
+                        </For>
+                      </select>
+                    </Show>
+                    <Show when={destinations().length > 0}>
+                      <Menu
+                        title="Search another site in a new tab"
+                        disabled={!draft().trim()}
+                        class="flex h-11 items-center gap-1 rounded-control px-1 hover:bg-white/5 disabled:opacity-50"
+                        label={
+                          <>
+                            <span class="max-sm:sr-only">Search on…</span> <ChevronDown size={16} />
+                          </>
+                        }
+                      >
+                        {/* A direct link tap works on iOS even when a select change cannot open a popup. */}
+                        <For each={destinations()}>
+                          {(provider) => (
+                            <Show
+                              when={bookSearchUrl(provider, draft())}
+                              fallback={<MenuItem disabled>{provider.name}</MenuItem>}
+                            >
+                              {(url) => <MenuItem href={url()}>{provider.name}</MenuItem>}
+                            </Show>
+                          )}
+                        </For>
+                      </Menu>
+                    </Show>
+                  </>
                 )
               : undefined
           }
+          onCloseSearch={() => setSearch({ q: undefined, by: undefined }, { replace: true })}
           onQuery={(q) => setSearch({ q: q || undefined }, { replace: true })}
           favorites={favorites()}
           onFavorites={() =>
-            setSearch({ view: favorites() ? undefined : "favorites", q: undefined })
+            setSearch({ view: favorites() ? undefined : "favorites", q: undefined, by: undefined })
           }
           tools={
             <Show when={!favorites() && byCountry()}>
@@ -228,6 +259,19 @@ interface TitleRequest {
 function TitleFeed(props: { request: TitleRequest; search: string; noun: string }) {
   const { selection, keys, region } = props.request;
   const { notify } = useContext(AppContext);
+  if (selection.searchBy === "author")
+    return <AuthorFeed selection={selection} search={props.search} />;
+  if (selection.searchBy === "staff" || selection.searchBy === "characters")
+    return (
+      <PeopleFeed
+        query={selection.query}
+        anilist={selection.searchBy}
+        manga={selection.manga}
+        search={props.search}
+      />
+    );
+  if (selection.searchBy === "people")
+    return <PeopleFeed query={selection.query} token={keys.tmdb} search={props.search} />;
   const feed = createFeed(
     (cursor, signal) => browseTitles(selection, Number(cursor ?? 1), keys, region, signal, notify),
     { key: itemKey },
