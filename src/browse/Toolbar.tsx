@@ -1,5 +1,8 @@
-import { createSignal, onSettled, createEffect, Show } from "solid-js";
+import { createSignal, onSettled, createEffect, Show, useContext } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import Settings from "@lucide/solid/icons/settings";
+import { AppContext } from "../app/context";
+import { useMobile } from "./mobile";
 import Search from "@lucide/solid/icons/search";
 import SlidersHorizontal from "@lucide/solid/icons/sliders-horizontal";
 import Star from "@lucide/solid/icons/star";
@@ -27,27 +30,51 @@ export function Toolbar(props: {
   tools?: JSX.Element;
   /** Read the current text even before the delayed catalog search runs. */
   searchTools?: (draft: () => string) => JSX.Element;
-  hideFavoritesOnMobileSearch?: boolean;
+  scroller: () => HTMLDivElement;
   onCloseSearch?: () => void;
 }) {
+  const app = useContext(AppContext);
+  const mobile = useMobile();
+  const [hidden, setHidden] = createSignal(false);
   let input: HTMLInputElement | undefined;
   const [open, setOpen] = createSignal(false);
   // Address changes can open a search. Only Escape and Close should dismiss it.
   createEffect(
     () => props.query,
     (query) => {
-      if (query) setOpen(true);
+      if (query) {
+        setHidden(false);
+        setOpen(true);
+      }
     },
   );
   // The box's text follows the address until the person types.
   const [draft, setDraft] = createSignal(() => props.query);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  onSettled(() => {
+    const list = props.scroller();
+    let anchor = list.scrollTop;
+    function onScroll() {
+      // Clamp Safari bounce and accumulate small movements until direction is clear.
+      const top = Math.max(0, Math.min(list.scrollTop, list.scrollHeight - list.clientHeight));
+      if (!mobile()) return;
+      if (top <= 0 || open()) setHidden(false);
+      else if (top >= 52 && top - anchor >= 8) setHidden(true);
+      else if (anchor - top >= 8) setHidden(false);
+      else return;
+      anchor = top;
+    }
+    list.addEventListener("scroll", onScroll);
+    return () => list.removeEventListener("scroll", onScroll);
+  });
+
   function commit(text: string) {
     clearTimeout(timer);
     if (text.trim() !== props.query) props.onQuery(text.trim());
   }
   function openSearch() {
+    setHidden(false);
     setOpen(true);
     queueMicrotask(() => input?.focus());
   }
@@ -76,7 +103,12 @@ export function Toolbar(props: {
   });
 
   return (
-    <div class="mx-auto flex h-[100px] w-[min(1440px,100%-96px)] shrink-0 items-center gap-2.5 max-md:h-[76px] max-md:w-[calc(100%-36px)] max-md:gap-1">
+    <div
+      class={[
+        "mx-auto flex h-[100px] w-[min(1440px,100%-96px)] shrink-0 items-center gap-2.5 max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-20 max-md:h-(--toolbar-height) max-md:pt-[env(safe-area-inset-top)] max-md:w-full max-md:gap-1 max-md:bg-bg max-md:px-3 max-md:motion-safe:transition-transform",
+        hidden() && !open() && "max-md:-translate-y-full max-md:has-[:focus-visible]:translate-y-0",
+      ]}
+    >
       {props.before}
       <Show
         when={open()}
@@ -131,7 +163,11 @@ export function Toolbar(props: {
           open() && props.searchTools !== undefined && "shrink-0",
         ]}
       >
-        {open() && props.searchTools !== undefined ? props.searchTools(draft) : props.tools}
+        {open() && props.searchTools !== undefined
+          ? props.searchTools(draft)
+          : open() && mobile()
+            ? null
+            : props.tools}
         <Show when={!open()}>
           <button
             type="button"
@@ -145,7 +181,7 @@ export function Toolbar(props: {
         </Show>
         <button
           type="button"
-          class={["icon-btn", open() && props.hideFavoritesOnMobileSearch && "max-[30rem]:hidden"]}
+          class={["icon-btn", open() && "max-md:hidden"]}
           aria-label="Favorites"
           title="Favorites"
           aria-pressed={props.favorites ? "true" : "false"}
@@ -153,7 +189,7 @@ export function Toolbar(props: {
         >
           <Star size={20} />
         </button>
-        <Show when={(!open() || props.searchTools === undefined) && props.onFilters}>
+        <Show when={(!open() || (!mobile() && props.searchTools === undefined)) && props.onFilters}>
           {(onFilters) => (
             <button
               type="button"
@@ -166,6 +202,17 @@ export function Toolbar(props: {
               <SlidersHorizontal size={20} />
             </button>
           )}
+        </Show>
+        <Show when={!open()}>
+          <button
+            type="button"
+            class="icon-btn md:hidden"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => app.openSettings()}
+          >
+            <Settings size={22} />
+          </button>
         </Show>
       </div>
     </div>

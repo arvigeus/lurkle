@@ -135,6 +135,7 @@ export default function MusicSpace() {
   return (
     <div class="absolute inset-0 flex flex-col">
       <Toolbar
+        scroller={() => scroller}
         before={
           <Show when={collection() && !favorites()}>
             <button type="button" class="icon-btn -ml-2.5" aria-label="Back" onClick={back}>
@@ -187,7 +188,10 @@ export default function MusicSpace() {
         filtersActive={Object.keys(filters()).length > 0}
         onFilters={favorites() || !fields().length ? undefined : () => setFiltering(true)}
       />
-      <div ref={scroller} class="scrollbar-thin min-h-0 flex-1 overflow-auto">
+      <div
+        ref={scroller}
+        class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
+      >
         <div class="mx-auto w-[min(1440px,100%-96px)] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] max-md:w-[calc(100%-36px)]">
           <Show when={!favorites()} fallback={<FavoriteTracks query={selection().query} />}>
             <Show

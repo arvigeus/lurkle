@@ -7,7 +7,7 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } from "solid-js";
-import Globe from "@lucide/solid/icons/globe";
+import Check from "@lucide/solid/icons/check";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { AppContext } from "../app/context";
 import { bookSearchProviders, bookSearchUrl } from "../providers/provider";
@@ -78,7 +78,7 @@ export default function TitleSpace(props: RouteSectionProps) {
   const filters = createMemo(() => cleanFilters(asFilters(search), fields()), {
     equals: sameJson,
   });
-  // Where the catalog filters by country of origin, the toolbar holds it; the dialog the rest.
+  const combinedSearch = () => destinations().length > 0;
   const byCountry = () => fields().some((field) => field.key === "country");
   const dialogFields = () => fields().filter((field) => field.key !== "country");
   // A new request starts a new list: a new search, filter, catalog, key or region.
@@ -114,6 +114,7 @@ export default function TitleSpace(props: RouteSectionProps) {
     <div class="absolute inset-0 flex flex-col">
       <div class="flex min-h-0 flex-1 flex-col" inert={!!titleOpen()}>
         <Toolbar
+          scroller={() => scroller}
           heading={
             <Show when={!favorites()} fallback="Favorites">
               {/* The text shows the chosen catalog; the invisible select over it sizes to that
@@ -151,12 +152,11 @@ export default function TitleSpace(props: RouteSectionProps) {
             (favorites() ? "favorites" : mode()?.[0] ? mode()![1].toLowerCase() : noun())
           }
           query={base().query}
-          hideFavoritesOnMobileSearch={destinations().length > 0}
           searchTools={
             modes().length || destinations().length
               ? (draft) => (
                   <>
-                    <Show when={modes().length > 0}>
+                    <Show when={modes().length > 0 && !combinedSearch()}>
                       <select
                         aria-label="Search by"
                         class="h-11 min-w-0 max-w-[29vw] max-[30rem]:field-sizing-content rounded-control bg-transparent px-1 hover:bg-white/5 [&_option]:bg-panel"
@@ -173,17 +173,45 @@ export default function TitleSpace(props: RouteSectionProps) {
                     </Show>
                     <Show when={destinations().length > 0}>
                       <Menu
-                        title="Search another site in a new tab"
-                        disabled={!draft().trim()}
+                        title={
+                          combinedSearch()
+                            ? "Search by or open another site"
+                            : "Search another site in a new tab"
+                        }
+                        disabled={!combinedSearch() && !draft().trim()}
                         class="flex h-11 items-center gap-1 rounded-control px-1 hover:bg-white/5 disabled:opacity-50"
                         label={
                           <>
-                            <Globe size={18} class="min-[23rem]:hidden" aria-hidden="true" />
-                            <span class="max-[23rem]:sr-only">Search on…</span>
+                            {combinedSearch() ? mode()?.[1] : "Search on…"}
                             <ChevronDown size={16} />
                           </>
                         }
                       >
+                        <Show when={combinedSearch()}>
+                          <p class="px-3 py-1 text-sm text-muted">Search by</p>
+                          <For each={modes()}>
+                            {([key, label]) => (
+                              <button
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={key === mode()?.[0] ? "true" : "false"}
+                                class="flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 hover:bg-white/5"
+                                onClick={() => setSearch({ by: key || undefined })}
+                              >
+                                {label}
+                                <Show when={key === mode()?.[0]}>
+                                  <Check size={18} class="text-accent" />
+                                </Show>
+                              </button>
+                            )}
+                          </For>
+                          <hr class="my-1 border-line" />
+                          <p class="px-3 py-1 text-sm text-muted">
+                            {draft().trim()
+                              ? "Search text only in a new tab"
+                              : "Enter text to search other sites"}
+                          </p>
+                        </Show>
                         {/* A direct link tap works on iOS even when a select change cannot open a popup. */}
                         <For each={destinations()}>
                           {(provider) => (
@@ -220,7 +248,10 @@ export default function TitleSpace(props: RouteSectionProps) {
           filtersActive={Object.keys(filters()).some((key) => key !== "country")}
           onFilters={favorites() ? undefined : () => setFiltering(true)}
         />
-        <div ref={scroller} class="scrollbar-thin min-h-0 flex-1 overflow-auto">
+        <div
+          ref={scroller}
+          class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
+        >
           <div class="mx-auto w-[min(1440px,100%-96px)] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] max-md:w-[calc(100%-36px)]">
             <Show
               when={favorites()}

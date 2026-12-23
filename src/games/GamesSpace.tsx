@@ -310,6 +310,7 @@ export default function GamesSpace() {
     <div class="absolute inset-0 flex flex-col">
       <div class="contents" inert={!!current()}>
         <Toolbar
+          scroller={() => scroll}
           heading={
             <label class="relative inline-flex max-w-full items-center gap-1.5 rounded-control has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-accent">
               <span class="truncate" aria-hidden="true">
@@ -360,7 +361,10 @@ export default function GamesSpace() {
             </button>
           }
         />
-        <div ref={scroll} class="scrollbar-thin min-h-0 flex-1 overflow-auto">
+        <div
+          ref={scroll}
+          class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
+        >
           <div class="mx-auto w-[min(1440px,100%-96px)] pb-32 max-md:w-[calc(100%-36px)]">
             <Show when={storageError()}>
               <p role="alert">Browser storage is unavailable. Enable site data to manage games.</p>

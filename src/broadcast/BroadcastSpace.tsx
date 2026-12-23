@@ -51,7 +51,6 @@ export default function BroadcastSpace() {
   const favorites = () => param(search, "view") === "favorites";
   const fields = createMemo(() => broadcastFields(space()));
   const filters = createMemo(() => cleanFilters(asFilters(search), fields()), { equals: sameJson });
-  // The toolbar holds the country; the dialog holds the rest.
   const dialogFields = () => fields().filter((field) => field.key !== "country");
   const request = createMemo(
     () => ({ space: space(), query: param(search, "q"), filters: filters() }),
@@ -72,6 +71,7 @@ export default function BroadcastSpace() {
   return (
     <div class="absolute inset-0 flex flex-col">
       <Toolbar
+        scroller={() => scroller}
         heading={favorites() ? "Favorites" : SPACE_LABEL[space()]}
         tools={
           <Show when={!favorites()}>
@@ -93,7 +93,10 @@ export default function BroadcastSpace() {
         filtersActive={Object.keys(filters()).some((key) => key !== "country")}
         onFilters={favorites() ? undefined : () => setFiltering(true)}
       />
-      <div ref={scroller} class="scrollbar-thin min-h-0 flex-1 overflow-auto">
+      <div
+        ref={scroller}
+        class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
+      >
         <div class="mx-auto w-[min(1440px,100%-96px)] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] max-md:w-[calc(100%-36px)]">
           <Show
             when={!favorites()}

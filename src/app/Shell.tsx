@@ -61,18 +61,18 @@ export function Shell(props: { children?: JSX.Element }) {
 
   return (
     <div class="flex h-dvh flex-col">
-      <header class="shrink-0 border-b border-line">
-        <div class="mx-auto flex h-[76px] w-[min(1440px,100%-96px)] items-center justify-between max-md:h-[62px] max-md:w-[calc(100%-36px)]">
+      <header class="shrink-0 border-line md:border-b">
+        <div class="mx-auto flex h-[76px] w-[min(1440px,100%-96px)] items-center justify-between max-md:contents">
           <a
             href="/movies"
-            class="flex items-center gap-2.5 text-[21px] font-semibold tracking-tight max-md:text-[19px]"
+            class="flex items-center gap-2.5 text-[21px] font-semibold tracking-tight max-md:hidden"
           >
             <img src="/icons/icon.svg" alt="" class="w-9" width="36" height="31" />
             Lurkle
           </a>
           <nav
             aria-label="Spaces"
-            class="absolute left-1/2 flex -translate-x-1/2 gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:translate-x-0 max-md:justify-evenly max-md:gap-0 max-md:border-t max-md:border-line max-md:bg-bg max-md:px-1 max-md:pt-2 max-md:pb-[calc(8px+env(safe-area-inset-bottom))]"
+            class="absolute left-1/2 flex -translate-x-1/2 gap-3 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:translate-x-0 max-md:justify-evenly max-md:gap-0 max-md:border-t max-md:border-line max-md:bg-bg max-md:px-1 max-md:pt-[5px] max-md:pb-[calc(6px+env(safe-area-inset-bottom))]"
           >
             {SPACES.map((space) => {
               const Icon = ICONS[space];
@@ -81,7 +81,7 @@ export function Shell(props: { children?: JSX.Element }) {
                   href={"/" + space + (app.remembered()[space] ?? "")}
                   aria-label={SPACE_LABEL[space]}
                   title={SPACE_LABEL[space]}
-                  class="grid h-[46px] w-12 place-items-center rounded-[14px] text-icon hover:bg-white/5 hover:text-white data-active:bg-accent-soft data-active:text-accent max-md:size-11"
+                  class="grid h-[46px] w-12 place-items-center rounded-[14px] text-icon hover:bg-white/5 hover:text-white data-active:bg-accent-soft data-active:text-accent max-md:size-[44px]"
                 >
                   <Icon size={22} stroke-width={1.8} />
                 </a>
@@ -90,7 +90,7 @@ export function Shell(props: { children?: JSX.Element }) {
           </nav>
           <button
             type="button"
-            class="icon-btn"
+            class="icon-btn max-md:hidden"
             aria-label="Settings"
             title="Settings"
             onClick={() => app.openSettings()}

@@ -54,6 +54,7 @@
     /* Distance of the player from the bottom edge; the space tabs sit below it on narrow screens. */
     --bar-bottom: 18px;
     @media (width < 48rem) {
+      --toolbar-height: calc(52px + env(safe-area-inset-top));
       --bar-bottom: calc(70px + env(safe-area-inset-bottom));
     }
   }
