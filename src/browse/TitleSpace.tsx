@@ -7,6 +7,7 @@ import {
   type RouteSectionProps,
 } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } from "solid-js";
+import Plus from "@lucide/solid/icons/plus";
 import Check from "@lucide/solid/icons/check";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
 import { AppContext } from "../app/context";
@@ -19,11 +20,13 @@ import { CountryPicker } from "./CountryPicker";
 import { createFeed } from "./feed";
 import { FeedFooter } from "./FeedFooter";
 import { cleanFilters } from "./fields";
+import { loadBooks, localBooks as savedBooks } from "./localLibrary";
 import { TitleGrid } from "./TitleCard";
 import type { Keys } from "../settings/services";
 import { browseTitles, searchModes, titleFields, type TitleSelection } from "./titleCatalogs";
 import { Toolbar } from "./Toolbar";
 
+const LocalBooks = lazy(() => import("./LocalBooks"));
 const AuthorFeed = lazy(() => import("./AuthorFeed"));
 const PeopleFeed = lazy(() => import("./PeopleFeed"));
 const FilterDialog = lazy(() => import("./FilterDialog"));
@@ -44,11 +47,17 @@ export default function TitleSpace(props: RouteSectionProps) {
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
   const titleOpen = useMatch(() => "/:space/:id");
+  const [localBooks, setLocalBooks] = createSignal(false);
+  const [storageError, setStorageError] = createSignal(false);
+  const space = (): TitleSpace => (isTitleSpace(params.space) ? params.space : "movies");
+  createEffect(space, (current) => {
+    if (current === "books") {
+      void loadBooks().then(() => setStorageError(false), () => setStorageError(true));
+    }
+  });
   const [filtering, setFiltering] = createSignal(false);
   let scroller!: HTMLDivElement;
 
-  // The route only matches title spaces; the fallback keeps the type honest.
-  const space = (): TitleSpace => (isTitleSpace(params.space) ? params.space : "movies");
   const favorites = () => param(search, "view") === "favorites";
   const other = () => OTHER_CATALOGS[space()].find((c) => c.value === param(search, "catalog"));
   const searchingBooks = () => space() === "books" && !favorites();
@@ -236,14 +245,26 @@ export default function TitleSpace(props: RouteSectionProps) {
             setSearch({ view: favorites() ? undefined : "favorites", q: undefined, by: undefined })
           }
           tools={
-            <Show when={!favorites() && byCountry()}>
-              <CountryPicker
-                value={filters().country ?? ""}
-                all="All countries"
-                label="Country of origin"
-                onChange={(country) => setSearch({ country: country || undefined })}
-              />
-            </Show>
+            <>
+              <Show when={space() === "books"}>
+                <button
+                  class="icon-btn"
+                  title="Add book"
+                  aria-label="Add book"
+                  onClick={() => setLocalBooks(true)}
+                >
+                  <Plus size={22} />
+                </button>
+              </Show>
+              <Show when={!favorites() && byCountry()}>
+                <CountryPicker
+                  value={filters().country ?? ""}
+                  all="All countries"
+                  label="Country of origin"
+                  onChange={(country) => setSearch({ country: country || undefined })}
+                />
+              </Show>
+            </>
           }
           filtersActive={Object.keys(filters()).some((key) => key !== "country")}
           onFilters={favorites() ? undefined : () => setFiltering(true)}
@@ -253,6 +274,9 @@ export default function TitleSpace(props: RouteSectionProps) {
           class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
         >
           <div class="mx-auto w-[min(1440px,100%-96px)] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] max-md:w-[calc(100%-36px)]">
+            <Show when={space() === "books" && storageError()}>
+              <p role="alert">Could not load books saved in this browser.</p>
+            </Show>
             <Show
               when={favorites()}
               fallback={
@@ -266,6 +290,9 @@ export default function TitleSpace(props: RouteSectionProps) {
           </div>
         </div>
       </div>
+      <Show when={space() === "books" && localBooks()}>
+        <LocalBooks search={links()} onClose={() => setLocalBooks(false)} />
+      </Show>
       <Show when={filtering()}>
         <FilterDialog
           fields={dialogFields()}
@@ -311,13 +338,28 @@ function TitleFeed(props: { request: TitleRequest; search: string; noun: string 
     (cursor, signal) => browseTitles(selection, Number(cursor ?? 1), keys, region, signal, notify),
     { key: itemKey },
   );
+  const includeLocal =
+    selection.space === "books" &&
+    !selection.manga &&
+    !selection.archive &&
+    (!selection.searchBy || selection.searchBy === "title") &&
+    !Object.keys(selection.filters).length;
+  const items = createMemo(() => {
+    if (!includeLocal) return feed.items();
+    const term = selection.query.trim().toLowerCase();
+    const local = savedBooks().filter((book) => {
+      const fields = selection.searchBy === "title" ? [book.name] : [book.name, book.author, book.filename];
+      return fields.some((field) => field?.toLowerCase().includes(term));
+    });
+    return [...local, ...feed.items()];
+  });
   return (
     <>
-      <TitleGrid items={feed.items()} search={props.search} />
+      <TitleGrid items={items()} search={props.search} />
       <FeedFooter
         feed={feed}
         loading={"Loading " + props.noun + "…"}
-        empty="No matches. Try another search or fewer filters."
+        empty={items().length ? "" : "No matches. Try another search or fewer filters."}
       />
     </>
   );

@@ -45,6 +45,11 @@ export async function resolveTitle(
 ): Promise<Resolved> {
   // Each catalog's code loads when a page needs it.
   if (space === "books") {
+    if (slug.startsWith("local-")) {
+      const { loadBooks } = await import("../browse/localLibrary");
+      const item = (await loadBooks()).find((book) => book.id === slug);
+      return item ? { kind: "found", item } : missing("This book isn’t saved in this browser.");
+    }
     if (/^manga-[1-9]\d*$/.test(slug)) {
       const manga = await (await import("../sources/anilist")).mangaDetails(slug, signal);
       return { kind: "found", item: manga.book };

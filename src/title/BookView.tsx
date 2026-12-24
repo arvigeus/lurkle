@@ -1,5 +1,5 @@
 // A book page below the back button.
-import { createEffect, createSignal, Loading } from "solid-js";
+import { createEffect, createSignal, lazy, Loading } from "solid-js";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
 import type { Book } from "../media";
@@ -8,7 +8,15 @@ import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 import { WatchMenu } from "./WatchMenu";
 
+import type { LocalBook } from "../browse/localLibrary";
+
+const LocalBookView = lazy(() => import("./LocalBookView"));
+function isLocalBook(book: Book): book is LocalBook {
+  return book.id.startsWith("local-") && "filename" in book;
+}
+
 export default function BookView(props: { book: Book }) {
+  if (isLocalBook(props.book)) return <LocalBookView book={props.book} />;
   const address = useTitleAddress();
   // Keep the menu mounted while optional edition links arrive.
   const [ids, setIds] = createSignal<Pick<Book, "gutenbergId" | "standardEbooksId">>({});

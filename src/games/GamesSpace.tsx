@@ -19,7 +19,6 @@ import { webMetadata, storeGame, library, readGames, saved, setSaved, type Entry
 import { del } from "idb-keyval";
 import X from "@lucide/solid/icons/x";
 import Plus from "@lucide/solid/icons/plus";
-import Check from "@lucide/solid/icons/check";
 import { PlayMenu } from "./PlayMenu";
 import Play from "@lucide/solid/icons/play";
 import Star from "@lucide/solid/icons/star";
@@ -27,7 +26,7 @@ import { ACTION_ICON } from "../title/parts";
 import Pencil from "@lucide/solid/icons/pencil";
 import Trash from "@lucide/solid/icons/trash";
 import { Toolbar } from "../browse/Toolbar";
-import { CARD_SUBTITLE, CARD_TITLE, GRID, POSTER } from "../browse/TitleCard";
+import { CARD_SUBTITLE, CARD_TITLE, GRID, POSTER, ReadyBadge } from "../browse/TitleCard";
 import { Dialog } from "../ui/Dialog";
 import { GamePage, GameArt, systemLabel } from "./GamePage";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
@@ -393,14 +392,7 @@ export default function GamesSpace() {
                   >
                     <GameArt game={g()} class={POSTER} />
                     <Show when={installed(g())}>
-                      <span
-                        class="absolute top-2 left-2 rounded bg-deep/90 p-1 text-accent"
-                        role="img"
-                        aria-label="Ready to play"
-                        title="Ready to play"
-                      >
-                        <Check size={18} aria-hidden="true" />
-                      </span>
+                      <ReadyBadge label="Ready to play" />
                     </Show>
                     <span class={CARD_TITLE}>{g().title}</span>
                     <small class={CARD_SUBTITLE}>{systemLabel(g().system)}</small>

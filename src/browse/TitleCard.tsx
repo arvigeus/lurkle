@@ -1,4 +1,5 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
+import Check from "@lucide/solid/icons/check";
 import { joinInfo } from "../lib/text";
 import { itemKey, itemPath, type Book, type Title } from "../media";
 import { Art } from "../ui/Art";
@@ -41,14 +42,30 @@ export function TitleCard(props: {
       href={itemPath(props.item) + (props.search ?? "")}
       state={JSON.stringify({ item: props.item })}
       title={hoverText(props.item)}
-      class={["group block min-w-0", props.class]}
+      class={["group relative block min-w-0", props.class]}
     >
       <Art src={props.item.art} name={props.item.name} class={POSTER} />
+      <Show when={props.item.kind === "book" && props.item.id.startsWith("local-")}>
+        <ReadyBadge label="Ready to read" />
+      </Show>
       <span class={CARD_TITLE}>{props.item.name}</span>
       <small class={CARD_SUBTITLE} title={props.subtitle}>
         {props.subtitle ?? cardInfo(props.item)}
       </small>
     </a>
+  );
+}
+
+export function ReadyBadge(props: { label: string }) {
+  return (
+    <span
+      class="absolute top-2 left-2 rounded bg-deep/90 p-1 text-accent"
+      role="img"
+      aria-label={props.label}
+      title={props.label}
+    >
+      <Check size={18} aria-hidden="true" />
+    </span>
   );
 }
 
