@@ -6,14 +6,14 @@ previews and the isolated emulator page.
 
 ## Parts
 
-| Part          | Where                  | Runs                                       |
-| ------------- | ---------------------- | ------------------------------------------ |
-| App           | `src/`                 | In the browser, from static assets         |
-| Worker        | `server/`              | On Cloudflare, only for `/api/*`           |
-| Build plugins | `build/`               | At build time: TV channels, service worker |
-| Size script   | `scripts/size.ts`      | By hand, after a build                     |
-| Config        | `cloudflare.config.ts` | Worker name, entry, asset handling         |
-| Headers       | `public/_headers`      | CSP and caching of static assets           |
+| Part         | Where                  | Runs                               |
+| ------------ | ---------------------- | ---------------------------------- |
+| App          | `src/`                 | In the browser, from static assets |
+| Worker       | `server/`              | On Cloudflare, only for `/api/*`   |
+| Build plugin | `build/`               | Service worker                     |
+| Size script  | `scripts/size.ts`      | By hand, after a build             |
+| Config       | `cloudflare.config.ts` | Worker name, entry, asset handling |
+| Headers      | `public/_headers`      | CSP and caching of static assets   |
 
 ## The app
 
@@ -151,14 +151,12 @@ followed. Errors log only the error's name.
 
 ## Build
 
-| Plugin                   | Output                                                                    |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `build/channels.ts`      | `channels.json`: iptv-org channels, streams, feeds and logos, joined once |
-| `build/serviceWorker.ts` | `sw.js`: precaches the build's scripts, styles and icons                  |
+| Plugin                   | Output                                                   |
+| ------------------------ | -------------------------------------------------------- |
+| `build/serviceWorker.ts` | `sw.js`: precaches the build's scripts, styles and icons |
 
 The service worker serves navigations from the network, falling back to the cached
-shell offline. Hashed assets are served cache-first. hls.js, the flag font and
-`channels.json` are cached after first use instead of up front. The player document and EmulatorJS assets
+shell offline. Hashed assets are served cache-first. hls.js and the flag font are cached after first use instead of up front. The player document and EmulatorJS assets
 are cached on demand for offline use.
 
 ## Security

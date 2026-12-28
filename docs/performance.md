@@ -90,8 +90,7 @@ What would close the gap, and why it isn't done:
 - Images are files, never inlined into scripts.
 - hls.js (115 KB) loads only for a stream the browser can't play itself.
 - The YouTube player loads at the first song, never before.
-- TV channels are joined at build time into one file (809 KB gzip), loaded only by
-  Television.
+- Five iptv-org datasets are joined and cached for 24 hours in the browser on first use of Television.
 
 ## How to measure
 

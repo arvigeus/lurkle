@@ -309,9 +309,9 @@ vp run deploy
 | `vp run size`  | Measure download sizes after a build                               |
 | `vp run types` | Regenerate Worker types after a configuration change               |
 
-The build downloads the iptv-org datasets and joins them into `channels.json`.
-In development this happens when you first open Television. The result is
-cached for a day.
+Opening Television fetches five datasets directly from iptv-org. The browser
+caches the combined directory in IndexedDB for 24 hours. The next lookup
+refreshes it, keeping the previous list available if the refresh fails.
 
 [Architecture](docs/architecture.md) explains how the code is organized and
 [the design notes](docs/decisions.md) explain why. See [performance](docs/performance.md)

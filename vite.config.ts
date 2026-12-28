@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, lazyPlugins } from "vite-plus";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { channels } from "./build/channels";
 import { serviceWorker } from "./build/serviceWorker";
 
 export default defineConfig({
@@ -23,7 +22,7 @@ export default defineConfig({
   build: { assetsInlineLimit: 0 },
   // Vite+ DevTools stays off: it causes an HTML proxy error in this environment.
   devtools: false,
-  plugins: lazyPlugins(() => [solid(), tailwindcss(), cloudflare(), channels(), serviceWorker()]),
+  plugins: lazyPlugins(() => [solid(), tailwindcss(), cloudflare(), serviceWorker()]),
   test: {
     include: ["src/**/*.test.{ts,tsx}", "server/**/*.test.ts"],
     // The app runs Solid's client build; Node would otherwise resolve the server one.

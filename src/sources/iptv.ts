@@ -1,5 +1,4 @@
-// Television channels from the public iptv-org datasets. The build joins them
-// into /channels.json; when that file is missing, the browser joins them itself.
+import { createStore, get, set } from "idb-keyval";
 import { getJson } from "../lib/http";
 import { regionCode, regionName } from "../lib/regions";
 import { joinInfo } from "../lib/text";
@@ -8,7 +7,6 @@ import type { Broadcast } from "../media";
 import { paginate, type Filters, type Page } from "./types";
 import { NO_COUNTRY } from "./radiobrowser";
 
-/** One channel, as /channels.json holds it. */
 export interface Channel {
   id: string;
   name: string;
@@ -61,9 +59,9 @@ const API = "https://iptv-org.github.io/api/";
  * One row per channel. Skips blocked, adult and closed channels, and streams that
  * need headers a browser can't send.
  */
-export async function joinChannels(signal: AbortSignal): Promise<Channel[]> {
+async function joinChannels(signal: AbortSignal): Promise<Channel[]> {
   const dataset = <T>(name: string) =>
-    getJson<T[]>(API + name + ".json", { signal, timeout: 90000 });
+    getJson<T[]>(API + name + ".json", { signal, timeout: 90000, revalidate: true });
   const [channels, streams, blocked, feeds, logos] = await Promise.all([
     dataset<RawChannel>("channels"),
     dataset<RawStream>("streams"),
@@ -146,33 +144,46 @@ export async function joinChannels(signal: AbortSignal): Promise<Channel[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
 }
 
-const isChannel = (x: unknown): x is Channel =>
-  typeof x === "object" &&
-  x !== null &&
-  "id" in x &&
-  typeof x.id === "string" &&
-  "name" in x &&
-  typeof x.name === "string" &&
-  "streams" in x &&
-  Array.isArray(x.streams) &&
-  x.streams.length > 0;
+interface Directory {
+  rows: Channel[];
+  updated: number;
+}
 
-let directory: Promise<Channel[]> | undefined;
+const storage = createStore("lurkle-tv", "directory");
+const key = "channels-v1";
+const day = 24 * 60 * 60 * 1000;
+let current: Directory | undefined;
+let pending: Promise<Channel[]> | undefined;
 
-/** The prepared channel list, or the live datasets when it is missing. Loaded once. */
-function channelDirectory(signal: AbortSignal): Promise<Channel[]> {
-  directory ??= (async () => {
-    try {
-      const rows = await getJson<unknown>("/channels.json", { signal, timeout: 30000 });
-      if (Array.isArray(rows) && rows.length && rows.every(isChannel)) return rows;
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
-    return joinChannels(signal);
-  })();
-  // A cancelled or failed load is tried again next time.
-  directory.catch(() => (directory = undefined));
-  return directory;
+async function loadDirectory(): Promise<Channel[]> {
+  try {
+    current ??= await get<Directory>(key, storage);
+  } catch {
+    // IndexedDB may be disabled.
+  }
+  if (current && Date.now() - current.updated < day) return current.rows;
+
+  try {
+    const rows = await joinChannels(AbortSignal.timeout(120_000));
+    if (!rows.length) throw new Error("The TV directory is empty.");
+    current = { rows, updated: Date.now() };
+    await set(key, current, storage).catch(() => {});
+    return rows;
+  } catch (error) {
+    if (current) return current.rows;
+    throw error;
+  }
+}
+
+// Browsing and the language filter share the download even if one is cancelled.
+async function channelDirectory(signal: AbortSignal): Promise<Channel[]> {
+  signal.throwIfAborted();
+  pending ??= loadDirectory().finally(() => {
+    pending = undefined;
+  });
+  const rows = await pending;
+  signal.throwIfAborted();
+  return rows;
 }
 
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });

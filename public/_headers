@@ -9,6 +9,3 @@
 
 /sw.js
   Cache-Control: no-cache
-
-/channels.json
-  Cache-Control: public, max-age=3600

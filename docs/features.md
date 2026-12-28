@@ -94,7 +94,7 @@ the reason).
 | Capability                                                     | Class     | Status  | Notes                                              |
 | -------------------------------------------------------------- | --------- | ------- | -------------------------------------------------- |
 | Radio Browser stations, variants merged into one row           | essential | done    | Merge also across pages                            |
-| TV channels from iptv-org, joined at build time                | essential | done    | Falls back to joining live datasets in the browser |
+| TV channels from iptv-org                                      | essential | done    | Cached in IndexedDB for 24 hours                   |
 | Country picker with flags, "No country"                        | essential | done    |                                                    |
 | Radio genre tags, TV language and category filters             | essential | done    |                                                    |
 | Stream quality picker per row                                  | essential | done    | Plain text when there is one stream                |

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { Plugin } from "vite-plus";
 
 /** Loaded only on demand, and large; the runtime cache keeps each after first use. */
-const SKIP = [/hls/i, /^channels\.json$/, /\.woff2$/];
+const SKIP = [/hls/i, /\.woff2$/];
 const PUBLIC = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png"];
 
 export function serviceWorker(): Plugin {

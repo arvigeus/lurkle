@@ -48,9 +48,9 @@ Direct ROM and RomM requests go from the browser to the selected server.
 Only the web game preview handler fetches a user-supplied address. It checks
 the HTTPS destination on every redirect and returns selected metadata.
 
-**TV channels are joined at build time.** The iptv-org datasets are 5 files and several
-MB. One joined file is smaller, and Television falls back to joining them live if it is
-missing.
+**The browser joins TV channels on demand.** Each browser downloads several MB
+from iptv-org on first use and caches the result for 24 hours. This keeps the
+directory independent of deployments and avoids Worker requests.
 
 **The service worker is generated, not a library.** It needs a precache list and two
 fetch strategies: under 50 lines of generated code.
