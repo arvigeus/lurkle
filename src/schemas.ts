@@ -62,7 +62,9 @@ const Book = v.object({
   space: v.literal("books"),
   id: v.pipe(
     v.string(),
-    v.check((id) => /^(?:OL\d+W|manga-[1-9]\d*)$/.test(id) || !!archiveBookId(id)),
+    v.check(
+      (id) => /^(?:OL\d+W|manga-[1-9]\d*|local-[a-f0-9-]{36})$/.test(id) || !!archiveBookId(id),
+    ),
   ),
   name: text,
   author: optionalText,

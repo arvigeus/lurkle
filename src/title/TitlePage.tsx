@@ -37,7 +37,8 @@ export default function TitlePage() {
     const item = seed();
     const where = space();
     const id = slug();
-    if (item) return { kind: "found", item };
+    // A favorite or history entry cannot tell us whether the local file still exists.
+    if (item && !(where === "books" && id.startsWith("local-"))) return { kind: "found", item };
     const language =
       where === "books" ? new URLSearchParams(location.search).get("language") : null;
     return resolveTitle(

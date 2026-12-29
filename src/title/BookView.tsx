@@ -1,5 +1,4 @@
 // A book page below the back button.
-import { archiveBookId } from "../lib/bookIds";
 import {
   createEffect,
   createSignal,
@@ -10,6 +9,7 @@ import {
   Show,
   useContext,
 } from "solid-js";
+import { archiveBookId } from "../lib/bookIds";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
 import { AppContext } from "../app/context";
@@ -24,8 +24,16 @@ import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 import { WatchMenu } from "./WatchMenu";
 
+import type { LocalBook } from "../browse/localLibrary";
+
 const Reader = lazy(() => import("./Reader"));
+const LocalBookView = lazy(() => import("./LocalBookView"));
+function isLocalBook(book: Book): book is LocalBook {
+  return book.id.startsWith("local-") && "filename" in book;
+}
+
 export default function BookView(props: { book: Book }) {
+  if (isLocalBook(props.book)) return <LocalBookView book={props.book} />;
   const address = useTitleAddress();
   const app = useContext(AppContext);
   const [retry, setRetry] = createSignal(0);
