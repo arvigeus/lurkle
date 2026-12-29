@@ -1,3 +1,4 @@
+import { CatalogPicker } from "./CatalogPicker";
 // Movies, Series and Books: a grid of titles, and the title page above it.
 import {
   useLocation,
@@ -9,6 +10,7 @@ import {
 import { createEffect, createMemo, createSignal, For, lazy, Show, useContext } from "solid-js";
 import Check from "@lucide/solid/icons/check";
 import ChevronDown from "@lucide/solid/icons/chevron-down";
+import { archiveShelf } from "../lib/bookIds";
 import { AppContext } from "../app/context";
 import { bookSearchProviders, bookSearchUrl } from "../providers/provider";
 import { Menu, MenuItem } from "../ui/Menu";
@@ -34,6 +36,8 @@ const OTHER_CATALOGS: Record<TitleSpace, { value: string; label: string }[]> = {
   series: [{ value: "anime", label: "Anime" }],
   books: [
     { value: "archive", label: "Internet Archive" },
+    { value: "audiobooks", label: "Audiobooks" },
+    { value: "comics", label: "Comics" },
     { value: "manga", label: "Manga" },
   ],
 };
@@ -56,7 +60,7 @@ export default function TitleSpace(props: RouteSectionProps) {
     searchingBooks()
       ? bookSearchProviders(
           app.settings.providers(),
-          other()?.value === "manga" ? "manga" : "books",
+          other()?.value === "manga" ? "manga" : (archiveShelf(other()?.value) ?? "books"),
         )
       : [],
   );
@@ -64,6 +68,7 @@ export default function TitleSpace(props: RouteSectionProps) {
     () => ({
       space: space(),
       anime: isFilmSpace(space()) && param(search, "catalog") === "anime",
+      shelf: archiveShelf(other()?.value),
       manga: other()?.value === "manga",
       archive: space() === "books" && param(search, "catalog") === "archive",
       query: param(search, "q"),
@@ -108,7 +113,8 @@ export default function TitleSpace(props: RouteSectionProps) {
   });
 
   const noun = () =>
-    base().manga ? "manga" : base().anime ? "anime" : SPACE_LABEL[space()].toLowerCase();
+    base().shelf ??
+    (base().manga ? "manga" : base().anime ? "anime" : SPACE_LABEL[space()].toLowerCase());
 
   return (
     <div class="absolute inset-0 flex flex-col">
@@ -117,34 +123,12 @@ export default function TitleSpace(props: RouteSectionProps) {
           scroller={() => scroller}
           heading={
             <Show when={!favorites()} fallback="Favorites">
-              {/* The text shows the chosen catalog; the invisible select over it sizes to that
-                  text, not to its longest option, so the arrow stays beside the name. */}
-              <label class="relative inline-flex items-center gap-1.5 rounded-control has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-accent">
-                <span aria-hidden="true">{other()?.label ?? SPACE_LABEL[space()]}</span>
-                <ChevronDown size={22} class="text-muted" aria-hidden="true" />
-                <select
-                  aria-label={SPACE_LABEL[space()] + " catalog"}
-                  class="absolute inset-0 cursor-pointer appearance-none opacity-0"
-                  onChange={(event) =>
-                    setSearch({ catalog: event.currentTarget.value || undefined, by: undefined })
-                  }
-                >
-                  <option value="" selected={!other()} class="bg-panel text-base">
-                    {SPACE_LABEL[space()]}
-                  </option>
-                  <For each={OTHER_CATALOGS[space()]}>
-                    {(catalog) => (
-                      <option
-                        value={catalog.value}
-                        selected={other() === catalog}
-                        class="bg-panel text-base"
-                      >
-                        {catalog.label}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </label>
+              <CatalogPicker
+                label={SPACE_LABEL[space()]}
+                options={OTHER_CATALOGS[space()]}
+                value={other()?.value}
+                onChange={(catalog) => setSearch({ catalog, by: undefined })}
+              />
             </Show>
           }
           searchLabel={

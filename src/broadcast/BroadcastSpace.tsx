@@ -7,6 +7,7 @@ import Play from "@lucide/solid/icons/play";
 import Tv from "@lucide/solid/icons/tv";
 import { AppContext } from "../app/context";
 import { asFilters, param, rememberedSearch, sameJson } from "../browse/address";
+import { CatalogPicker } from "../browse/CatalogPicker";
 import { CountryPicker } from "../browse/CountryPicker";
 import { createFeed } from "../browse/feed";
 import { FeedFooter } from "../browse/FeedFooter";
@@ -23,6 +24,8 @@ import { Art } from "../ui/Art";
 import { FavoriteButton } from "../ui/FavoriteButton";
 import { Flag } from "../ui/Flag";
 
+import { createSchedules, Schedules, ScheduleButton } from "./Schedule";
+const Ambient = lazy(() => import("./Ambient"));
 const FilterDialog = lazy(() => import("../browse/FilterDialog"));
 
 function broadcastFields(space: Space): Field[] {
@@ -48,7 +51,22 @@ export default function BroadcastSpace() {
   let scroller!: HTMLDivElement;
 
   const space = (): Space => (params.space === "television" ? "television" : "radio");
+  const ambient = () => space() === "radio" && param(search, "catalog") === "ambient";
   const favorites = () => param(search, "view") === "favorites";
+  const schedules = createSchedules(
+    () => space() === "television",
+    () =>
+      space() === "television" &&
+      favorites() &&
+      app.favorites
+        .all()
+        .some(
+          (item) =>
+            item.kind === "broadcast" &&
+            item.space === "television" &&
+            item.streams.some((stream) => !stream.feed),
+        ),
+  );
   const fields = createMemo(() => broadcastFields(space()));
   const filters = createMemo(() => cleanFilters(asFilters(search), fields()), { equals: sameJson });
   const dialogFields = () => fields().filter((field) => field.key !== "country");
@@ -64,17 +82,33 @@ export default function BroadcastSpace() {
     ([current, remembered]) => app.remember(current, remembered),
   );
   // Braces: scrollTo returns a promise in some browsers, which an effect may not return.
-  createEffect(request, () => {
-    scroller?.scrollTo({ top: 0 });
-  });
+  createEffect(
+    () => [request(), ambient(), favorites()],
+    () => {
+      scroller?.scrollTo({ top: 0 });
+    },
+  );
 
   return (
     <div class="absolute inset-0 flex flex-col">
       <Toolbar
         scroller={() => scroller}
-        heading={favorites() ? "Favorites" : SPACE_LABEL[space()]}
+        heading={
+          favorites() ? (
+            "Favorites"
+          ) : space() === "radio" ? (
+            <CatalogPicker
+              label="Radio"
+              options={[{ value: "ambient", label: "Ambient" }]}
+              value={param(search, "catalog")}
+              onChange={(catalog) => setSearch({ catalog, q: undefined })}
+            />
+          ) : (
+            SPACE_LABEL[space()]
+          )
+        }
         tools={
-          <Show when={!favorites()}>
+          <Show when={!favorites() && !ambient()}>
             <CountryPicker
               value={filters().country ?? ""}
               all="All countries"
@@ -84,28 +118,42 @@ export default function BroadcastSpace() {
           </Show>
         }
         searchLabel={
-          "Search " + (favorites() ? "favorites" : space() === "radio" ? "stations" : "channels")
+          "Search " +
+          (favorites()
+            ? "favorites"
+            : ambient()
+              ? "sounds"
+              : space() === "radio"
+                ? "stations"
+                : "channels")
         }
         query={request().query}
         onQuery={(q) => setSearch({ q: q || undefined }, { replace: true })}
         favorites={favorites()}
         onFavorites={() => setSearch({ view: favorites() ? undefined : "favorites", q: undefined })}
         filtersActive={Object.keys(filters()).some((key) => key !== "country")}
-        onFilters={favorites() ? undefined : () => setFiltering(true)}
+        onFilters={favorites() || ambient() ? undefined : () => setFiltering(true)}
       />
       <div
         ref={scroller}
         class="scrollbar-thin min-h-0 flex-1 overflow-auto max-md:scroll-pt-(--toolbar-height) max-md:pt-(--toolbar-height)"
       >
         <div class="mx-auto w-[min(1440px,100%-96px)] pb-[calc(var(--spacing-bar)+var(--spacing-video)+60px)] max-md:w-[calc(100%-36px)]">
-          <Show
-            when={!favorites()}
-            fallback={<FavoriteBroadcasts space={space()} query={request().query} />}
-          >
-            <Show when={request()} keyed>
-              {(current) => <BroadcastFeed {...current} />}
+          <Schedules value={schedules}>
+            <Show
+              when={!ambient()}
+              fallback={<Ambient query={request().query} favorites={favorites()} />}
+            >
+              <Show
+                when={!favorites()}
+                fallback={<FavoriteBroadcasts space={space()} query={request().query} />}
+              >
+                <Show when={request()} keyed>
+                  {(current) => <BroadcastFeed {...current} />}
+                </Show>
+              </Show>
             </Show>
-          </Show>
+          </Schedules>
         </div>
       </div>
       <Show when={filtering()}>
@@ -195,7 +243,14 @@ function BroadcastRow(props: { item: Broadcast }) {
   const current = () => app.player.currentKey() === itemKey(props.item);
   const stream = () => props.item.streams[chosen()] ?? props.item.streams[0];
   return (
-    <li class="grid grid-cols-[minmax(0,1fr)_clamp(225px,22vw,285px)_88px] items-center gap-2 rounded-lg border border-transparent hover:border-accent hover:bg-white/2 has-focus-visible:border-accent max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-1 max-md:gap-y-0 max-md:p-1.5">
+    <li
+      class={[
+        props.item.space === "television"
+          ? "md:grid-cols-[minmax(0,1fr)_clamp(225px,22vw,285px)_132px]"
+          : "md:grid-cols-[minmax(0,1fr)_clamp(225px,22vw,285px)_88px]",
+        "grid items-center gap-2 rounded-lg border border-transparent hover:border-accent hover:bg-white/2 has-focus-visible:border-accent max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-1 max-md:gap-y-0 max-md:p-1.5",
+      ]}
+    >
       <button
         type="button"
         class="group flex min-w-0 items-center gap-3.5 px-3.5 py-[11px] text-left aria-[current=true]:text-accent max-md:col-span-full max-md:gap-2.5 max-md:px-0 max-md:py-1"
@@ -259,20 +314,25 @@ function BroadcastRow(props: { item: Broadcast }) {
         </select>
       </Show>
       <span class="flex justify-end">
-        <Show when={secure(props.item.link)}>
-          {(link) => (
-            <a
-              class="icon-btn"
-              href={link()}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={"Website of " + props.item.name}
-              title="Website"
-            >
-              <Globe size={17} />
-            </a>
-          )}
+        <Show when={props.item.space === "television"}>
+          <ScheduleButton id={props.item.id} name={props.item.name} stream={stream()} />
         </Show>
+        <span class="inline-flex w-11 shrink-0">
+          <Show when={secure(props.item.link)}>
+            {(link) => (
+              <a
+                class="icon-btn"
+                href={link()}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={"Website of " + props.item.name}
+                title="Website"
+              >
+                <Globe size={17} />
+              </a>
+            )}
+          </Show>
+        </span>
         <FavoriteButton item={props.item} size={17} />
       </span>
     </li>

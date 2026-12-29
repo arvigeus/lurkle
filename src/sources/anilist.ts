@@ -102,6 +102,7 @@ function mangaBook(x: Manga): Book {
     kind: "book",
     space: "books",
     id: "manga-" + x.id,
+    romaji: x.title.romaji,
     name: x.title.english || x.title.romaji,
     art: x.coverImage?.large,
     year: x.startDate?.year?.toString(),

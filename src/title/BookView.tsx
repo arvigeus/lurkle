@@ -1,21 +1,78 @@
 // A book page below the back button.
-import { createEffect, createSignal, Loading } from "solid-js";
+import { archiveBookId } from "../lib/bookIds";
+import {
+  createEffect,
+  createSignal,
+  lazy,
+  createMemo,
+  Loading,
+  For,
+  Show,
+  useContext,
+} from "solid-js";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
-import type { Book } from "../media";
+import { AppContext } from "../app/context";
+import { bookPosition } from "../storage";
+import { TrackRow } from "../music/TrackRow";
+import { readingSources } from "../sources/reading";
+import { audiobookChapters } from "../sources/audiobooks";
+import { Pending, Problem } from "../ui/Status";
+import type { Book, Chapter } from "../media";
 import { bookDetails, largeCover, otherEditionIds } from "../sources/openlibrary";
 import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 import { WatchMenu } from "./WatchMenu";
 
+const Reader = lazy(() => import("./Reader"));
 export default function BookView(props: { book: Book }) {
   const address = useTitleAddress();
+  const app = useContext(AppContext);
+  const [retry, setRetry] = createSignal(0);
+  const [chapters, setChapters] = createSignal<Chapter[]>();
+  const [failed, setFailed] = createSignal(false);
+  let pending: Promise<Chapter[]> | undefined;
+  createEffect(
+    () => [props.book, retry()] as const,
+    ([book]) => {
+      if (archiveBookId(book.id)?.shelf !== "audiobooks") return;
+      const controller = new AbortController();
+      setChapters(undefined);
+      setFailed(false);
+      pending = audiobookChapters(book, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) setChapters(rows);
+          return rows;
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setFailed(true);
+          return [];
+        });
+      return () => {
+        controller.abort();
+        pending = undefined;
+      };
+    },
+  );
+  async function listen() {
+    const book = props.book;
+    const request = pending;
+    const [queue, saved] = await Promise.all([request, bookPosition(book.id)]);
+    if (!request || request !== pending) return;
+    const chapter = queue?.find((c) => c.id === saved?.chapter) ?? queue?.[0];
+    if (!chapter || !queue) {
+      address.set({ tab: "chapters" });
+      app.notify("No chapters available. Try Internet Archive under Listening options.");
+      return;
+    }
+    app.player.playTrack(chapter, () => queue);
+  }
   // Keep the menu mounted while optional edition links arrive.
   const [ids, setIds] = createSignal<Pick<Book, "gutenbergId" | "standardEbooksId">>({});
   createEffect(
     () => props.book,
     (book) => {
-      if (book.id.startsWith("manga-")) {
+      if (!book.id.startsWith("OL")) {
         setIds({});
         return;
       }
@@ -27,14 +84,25 @@ export default function BookView(props: { book: Book }) {
       return () => controller.abort();
     },
   );
+  const sources = createMemo(() => readingSources(props.book, ids().gutenbergId));
+  const [reading, setReading] = createSignal<string>();
   const details = createFetch(async (signal) => {
     const id = props.book.id;
+    const ref = archiveBookId(id);
+    if (ref)
+      return (
+        (await (await import("../sources/archiveBooks")).archiveDetails(ref, signal)) ?? {
+          overview: undefined,
+          genres: undefined,
+          gallery: [],
+        }
+      );
     return id.startsWith("manga-")
       ? (await import("../sources/anilist")).mangaDetails(id, signal)
       : bookDetails(id, signal);
   });
   const tabs = () => bookTabs(props.book);
-  const tab = () => tabs().find((t) => t === address.tab()) ?? "overview";
+  const tab = () => tabs().find((t) => t === address.tab()) ?? tabs()[0];
   return (
     <>
       <Hero
@@ -45,16 +113,57 @@ export default function BookView(props: { book: Book }) {
             {joinInfo(props.book.year, details().genres?.slice(0, 3).join(" / "))}
           </Loading>
         }
-        actions={<WatchMenu item={props.book} ids={ids()} />}
+        actions={
+          <WatchMenu
+            item={props.book}
+            ids={ids()}
+            read={sources().length ? () => setReading(props.book.id) : undefined}
+            listen={() => void listen()}
+          />
+        }
       />
+      <Show when={reading() === props.book.id && sources().length}>
+        <Reader book={props.book} sources={sources()} onClose={() => setReading(undefined)} />
+      </Show>
       <Tabs
         tabs={tabs()}
         labels={BOOK_TAB_LABEL}
         current={tab()}
-        onChange={(t) => address.set({ tab: t === "overview" ? undefined : t })}
+        onChange={(t) => address.set({ tab: t === tabs()[0] ? undefined : t })}
       />
       <div class={COLUMN}>
-        <BookTabContent tab={tab()} book={props.book} details={details} />
+        <Show
+          when={tab() === "chapters"}
+          fallback={<BookTabContent tab={tab()} book={props.book} details={details} />}
+        >
+          <Show
+            when={!failed()}
+            fallback={
+              <Problem
+                error={null}
+                fallback="Couldn’t load the chapters."
+                retry={() => setRetry((n) => n + 1)}
+              />
+            }
+          >
+            <Show when={chapters()} fallback={<Pending text="Loading chapters…" />}>
+              {(rows) => (
+                <ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
+                  <For
+                    each={rows()}
+                    fallback={
+                      <li class="text-muted">
+                        No playable chapters found. Try Internet Archive under Listening options.
+                      </li>
+                    }
+                  >
+                    {(chapter) => <TrackRow track={chapter} queue={rows} />}
+                  </For>
+                </ul>
+              )}
+            </Show>
+          </Show>
+        </Show>
       </div>
     </>
   );

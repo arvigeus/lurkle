@@ -1,9 +1,10 @@
+import type { AmbientEngine } from "./ambient";
 // What plays, and what plays next. One thing plays at a time, and it keeps
 // playing while the person browses other spaces. The player bar, loaded on first
 // use, turns this state into media elements and the YouTube player.
 import { createMemo, createSignal } from "solid-js";
 import { openExternal } from "../lib/url";
-import { itemKey, type Broadcast, type Stream, type Track } from "../media";
+import { itemKey, type Broadcast, type Stream, type Playable, type Mix } from "../media";
 import { isDirectStream, resolveTemplate, type Provider } from "../providers/provider";
 
 /** Unavailable tracks skipped in a row before a queue stops by itself. */
@@ -12,14 +13,15 @@ const MAX_SKIPS = 5;
 export type NowPlaying =
   | {
       kind: "track";
-      track: Track;
+      track: Playable;
       /** Rows of the list the track came from. Rows loaded later extend it. */
-      queue: () => readonly Track[];
+      queue: () => readonly Playable[];
       /** A Music direct stream provider's address; YouTube plays the track otherwise. */
       url?: string;
       /** The previous track ended or failed, rather than the person choosing this one. */
       automatic: boolean;
     }
+  | { kind: "ambient"; mix: Mix; engine: AmbientEngine }
   | { kind: "broadcast"; item: Broadcast; stream: Stream }
   | { kind: "video"; name: string; url: string; embedded: boolean; sandbox: boolean };
 
@@ -29,7 +31,14 @@ export function createPlayer(
   providers: () => readonly Provider[],
   modes: () => { shuffle: boolean; repeat: boolean } = () => ({ shuffle: false, repeat: false }),
 ) {
-  const [now, setNow] = createSignal<NowPlaying>();
+  const [now, change] = createSignal<NowPlaying>();
+  let engine: AmbientEngine | undefined;
+  function setNow(next?: NowPlaying) {
+    const incoming = next?.kind === "ambient" ? next.engine : undefined;
+    if (engine && engine !== incoming) void engine.close();
+    engine = incoming;
+    change(next);
+  }
   /** Whether media is audibly playing, as the bar reports it. */
   const [playing, setPlaying] = createSignal(false);
   let skipped = 0;
@@ -41,7 +50,7 @@ export function createPlayer(
     if (current?.kind !== "track") return;
     const key = itemKey(current.track);
     let queue = current.queue();
-    if (modes().shuffle) {
+    if (current.track.kind === "track" && modes().shuffle) {
       const remaining = new Map(queue.map((t) => [itemKey(t), t]));
       const known = order.flatMap((k) => {
         const t = remaining.get(k);
@@ -64,21 +73,28 @@ export function createPlayer(
     if (!position || position.index < 0) return;
     const { queue, index } = position;
     const target = index + step;
-    return queue[modes().repeat ? (target + queue.length) % queue.length : target];
+    return queue[
+      queue[index]?.kind === "track" && modes().repeat
+        ? (target + queue.length) % queue.length
+        : target
+    ];
   };
 
-  function playTrack(track: Track, queue: () => readonly Track[], automatic = false) {
+  function playTrack(track: Playable, queue: () => readonly Playable[], automatic = false) {
     if (!automatic) skipped = 0;
     // The person's own Music stream plays every song in place of YouTube.
     const own = providers().find((p) => p.space === "music" && isDirectStream(p.mode, p.url));
-    const url = own
-      ? resolveTemplate(own.url, {
-          title: track.name,
-          id: track.videoId,
-          artist: track.artist,
-          series: false,
-        })
-      : undefined;
+    const url =
+      track.kind !== "track"
+        ? track.url
+        : own
+          ? resolveTemplate(own.url, {
+              title: track.name,
+              id: track.videoId,
+              artist: track.artist,
+              series: false,
+            })
+          : undefined;
     setPlaying(false);
     setNow({ kind: "track", track, queue, url, automatic });
   }
@@ -96,13 +112,41 @@ export function createPlayer(
     hasNext: () => !!neighbour(1),
 
     /** Throws a ServiceError when the Music provider can't build an address. */
-    playTrack: (track: Track, queue: () => readonly Track[]) => {
+    playTrack: (track: Playable, queue: () => readonly Playable[]) => {
       order = [];
-      playTrack(track, queue);
+      // Keep spoken audio in order after leaving the show or book.
+      const chaptersOrEpisodes = track.kind !== "track" ? queue() : undefined;
+      playTrack(track, chaptersOrEpisodes ? () => chaptersOrEpisodes : queue);
+    },
+    playMix(mix: Mix, audio: AmbientEngine) {
+      const fresh = engine !== audio;
+      try {
+        audio.update(mix);
+      } catch (error) {
+        if (fresh) void audio.close();
+        throw error;
+      }
+      setNow({ kind: "ambient", mix, engine: audio });
+      if (fresh)
+        return audio.play().then(() => {
+          if (engine === audio) setPlaying(true);
+        });
+    },
+    async toggleMix() {
+      const active = engine;
+      if (!active) return;
+      const wasPlaying = playing();
+      if (wasPlaying) await active.pause();
+      else await active.play();
+      if (engine === active) setPlaying(!wasPlaying);
     },
     playBroadcast(item: Broadcast, stream: Stream) {
       setPlaying(false);
       setNow({ kind: "broadcast", item, stream });
+    },
+    openEmbed(name: string, url: string) {
+      setPlaying(false);
+      setNow({ kind: "video", name, url, embedded: true, sandbox: true });
     },
     openProvider(name: string, provider: Provider, url: string) {
       const direct = isDirectStream(provider.mode, url);
@@ -140,7 +184,13 @@ export function createPlayer(
       setPlaying(false);
       const current = now();
       const target = neighbour(1);
-      if (current?.kind !== "track" || !current.automatic || !target || ++skipped > MAX_SKIPS)
+      if (
+        current?.kind !== "track" ||
+        current.track.kind === "chapter" ||
+        !current.automatic ||
+        !target ||
+        ++skipped > MAX_SKIPS
+      )
         return false;
       playTrack(target, current.queue, true);
       return true;

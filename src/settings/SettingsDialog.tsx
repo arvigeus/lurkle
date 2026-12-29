@@ -145,7 +145,7 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
         >
           <Section
             title="Services"
-            help="Keys unlock more catalogs and scores. Keys are saved unencrypted in this browser. The Lurkle Worker forwards IGDB credentials to Twitch and the MyAnimeList client ID to MyAnimeList. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
+            help="Keys unlock more catalogs and scores. Ambient sends your Freesound key directly to Freesound for searches. Keys are saved unencrypted in this browser. The Lurkle Worker forwards IGDB credentials to Twitch and the MyAnimeList client ID to MyAnimeList. Like anything a web page keeps, a script running on this page could read them. Use Export to choose which saved sections to back up, including playback providers. Import replaces only the sections in the file."
             tools={
               <BackupButtons
                 onExport={() => setExporting(true)}
@@ -202,7 +202,7 @@ export default function SettingsDialog(props: { request: SettingsRequest }) {
 
           <Section
             title="Playback providers"
-            help="A provider is an address template that says where a title can be watched, read or played. Lurkle ships none. A provider list is a provider file that someone else keeps at an HTTPS address; Lurkle checks for updates hourly and keeps the last working copy. Refresh saves the URL immediately. To unsubscribe, clear the URL and save."
+            help="A provider is an address template that says where a title can be watched, read or played. Lurkle ships none. An HTTPS list can include providers, games, title links and favorites, including concerts. Lurkle checks hourly and keeps the last working copy. Edit shared entries in the list. Local entries stay in your backup. Refresh saves the URL immediately. To unsubscribe, clear the URL and save."
           >
             <ProviderListEditor
               list={saved.providerList()}
@@ -595,6 +595,19 @@ function ProviderListEditor(props: {
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  function summary(list: ProviderList) {
+    const favorites = list.favorites ?? [];
+    const concerts = favorites.filter((item) => item.kind === "concert").length;
+    return [
+      count(list.providers.length, "provider"),
+      count(list.games?.length ?? 0, "game"),
+      count(list.links?.length ?? 0, "title link"),
+      count(concerts, "concert"),
+      count(favorites.length - concerts, "favorite"),
+    ]
+      .filter((value) => !value.startsWith("0 "))
+      .join(" · ");
+  }
   const when = (time: number) => new Date(time).toLocaleString();
   return (
     <div class="grid gap-1.5">
@@ -626,10 +639,7 @@ function ProviderListEditor(props: {
         {(list) => (
           <p class="text-sm text-muted">
             {list().updated
-              ? count(list().providers.length, "provider") +
-                ", last refreshed " +
-                when(list().updated) +
-                "."
+              ? summary(list()) + ", last refreshed " + when(list().updated) + "."
               : "Provider list not yet loaded."}
             <Show when={list().error}> Last check failed: {list().error}</Show>
           </p>
@@ -655,7 +665,7 @@ function ExportDialog(props: { onClose: () => void }) {
           settings: app.settings.settings(),
           providers: app.settings.ownProviders(),
           providerList: app.settings.providerList(),
-          favorites: app.favorites.all(),
+          favorites: app.favorites.own(),
           links: app.links.all(),
           games,
         },

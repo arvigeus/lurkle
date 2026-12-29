@@ -1,10 +1,13 @@
 // Shapes of the data Lurkle keeps in the browser and writes into backups. Every
 // stored value passes through these on the way in, so a damaged or foreign value
 // is dropped instead of reaching the interface.
+import { validRecording } from "./lib/recording";
+import { recordingKey } from "./media";
 import * as v from "valibot";
-import { archiveId, bestIsbn, gutenbergId, standardEbooksId } from "./lib/bookIds";
+import { archiveBookId, archiveId, bestIsbn, gutenbergId, standardEbooksId } from "./lib/bookIds";
 import { secure, webLink } from "./lib/url";
 import { validProvider, PROVIDER_SPACES, PROVIDER_MODES } from "./providers/provider";
+import { layers } from "./playback/layers";
 import { SERVICES } from "./settings/services";
 import { SPACES } from "./spaces";
 
@@ -57,10 +60,14 @@ const Title = v.object({
 const Book = v.object({
   kind: v.literal("book"),
   space: v.literal("books"),
-  id: v.pipe(v.string(), v.regex(/^(?:OL\d+W|manga-[1-9]\d*)$/)),
+  id: v.pipe(
+    v.string(),
+    v.check((id) => /^(?:OL\d+W|manga-[1-9]\d*)$/.test(id) || !!archiveBookId(id)),
+  ),
   name: text,
   author: optionalText,
   authorKey: optionalText,
+  romaji: optionalText,
   year: optionalText,
   language: optionalText,
   isbn: v.optional(
@@ -98,12 +105,82 @@ const Broadcast = v.object({
   art: optionalText,
   link: v.optional(webUrl),
   streams: v.pipe(
-    v.array(v.object({ url: webUrl, label: text, hls: v.optional(v.boolean()) })),
+    v.array(
+      v.object({ url: webUrl, label: text, feed: optionalText, hls: v.optional(v.boolean()) }),
+    ),
     v.minLength(1),
   ),
 });
 
-export const Favorite = v.variant("kind", [Title, Book, Track, Broadcast]);
+const Podcast = v.object({
+  kind: v.literal("podcast"),
+  space: v.literal("music"),
+  id: v.pipe(text, v.regex(/^[1-9]\d{0,15}$/)),
+  name: text,
+  artist: optionalText,
+  art: optionalText,
+  link: optionalHttps,
+});
+const Episode = v.object({
+  kind: v.literal("episode"),
+  space: v.literal("music"),
+  id: v.pipe(text, v.regex(/^\d+$/)),
+  name: text,
+  artist: optionalText,
+  album: optionalText,
+  durationMs: optionalNumber,
+  art: optionalText,
+  url: httpsUrl,
+});
+const OnlineLayer = v.pipe(
+  v.object({
+    source: v.picklist(["commons", "freesound"]),
+    id: positiveInteger,
+    name: text,
+    artist: text,
+    license: text,
+    url: httpsUrl,
+    duration: v.number(),
+    level: v.pipe(positiveInteger, v.maxValue(100)),
+  }),
+  v.check((clip) => validRecording(clip)),
+);
+const Mix = v.pipe(
+  v.object({
+    online: v.optional(v.array(OnlineLayer)),
+    kind: v.literal("mix"),
+    space: v.literal("radio"),
+    name: text,
+    levels: v.pipe(
+      v.array(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100))),
+      v.check((values) => values.length === 6 || values.length === layers.length),
+      v.transform((values) => layers.map((_, i) => values[i] ?? 0)),
+    ),
+  }),
+  v.check(
+    ({ levels, online = [] }) =>
+      (levels.some(Boolean) || online.length > 0) &&
+      new Set(online.map(recordingKey)).size === online.length,
+  ),
+);
+export const Concert = v.object({
+  kind: v.literal("concert"),
+  space: v.literal("music"),
+  id: v.pipe(text, v.regex(/^(local-[\w-]+|archive-[\w-][\w.-]*)$/)),
+  name: v.pipe(text, v.nonEmpty()),
+  artist: optionalText,
+  parts: v.pipe(v.array(v.object({ name: text, url: httpsUrl })), v.nonEmpty()),
+});
+export const Favorite = v.variant("kind", [
+  Title,
+  Book,
+  Track,
+  Broadcast,
+  Podcast,
+  Episode,
+  Mix,
+  Concert,
+]);
 
 export const TitleLink = v.object({
   /** Key of the title in its catalog, from `itemKey`. */
@@ -142,14 +219,6 @@ export const Settings = v.object({
   repeat: v.optional(v.boolean(), false),
 });
 
-export const ProviderList = v.object({
-  url: text,
-  providers: v.array(Provider),
-  updated: v.number(),
-  checked: v.number(),
-  error: optionalText,
-});
-
 /** The last address of each space, such as "?genre=Drama", for its link in the header. */
 export const Remembered = v.record(v.picklist(SPACES), v.optional(v.string()));
 
@@ -183,3 +252,17 @@ export const GameBookmarks = v.pipe(
   ),
   v.check((games) => new Set(games.map((game) => game.id)).size === games.length),
 );
+
+export const librarySections = {
+  favorites: v.optional(v.array(Favorite)),
+  links: v.optional(v.array(TitleLink)),
+  games: v.optional(GameBookmarks),
+};
+export const ProviderList = v.object({
+  ...librarySections,
+  url: text,
+  providers: v.array(Provider),
+  updated: v.number(),
+  checked: v.number(),
+  error: optionalText,
+});

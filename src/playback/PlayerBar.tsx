@@ -23,10 +23,11 @@ import Shuffle from "@lucide/solid/icons/shuffle";
 import Repeat from "@lucide/solid/icons/repeat";
 import X from "@lucide/solid/icons/x";
 import { AppContext } from "../app/context";
+import { audioBookmark } from "../storage";
 import { download } from "../lib/download";
 import { clock, joinInfo } from "../lib/text";
 import { openExternal } from "../lib/url";
-import type { Broadcast, Stream, Track } from "../media";
+import type { Broadcast, Stream, Playable } from "../media";
 import { isHlsUrl } from "../providers/provider";
 import { Flag } from "../ui/Flag";
 import { isBlockedHere, playlistFile, playlistName, startStream } from "./stream";
@@ -75,6 +76,9 @@ export default function PlayerBar() {
   });
   return (
     <Switch>
+      <Match when={now()?.kind === "ambient"}>
+        <AmbientBar />
+      </Match>
       <Match when={youtubeTrack() !== undefined}>
         <YouTubeBar />
       </Match>
@@ -85,8 +89,35 @@ export default function PlayerBar() {
   );
 }
 
+function AmbientBar() {
+  const app = useContext(AppContext);
+  const mix = () => {
+    const now = app.player.now();
+    return now?.kind === "ambient" ? now.mix : undefined;
+  };
+  return (
+    <div class={barClass} role="region" aria-label="Player">
+      <button
+        type="button"
+        class="icon-btn size-10"
+        aria-label={app.player.playing() ? "Pause" : "Play"}
+        onClick={() => app.player.toggleMix().catch(() => app.notify("Couldn’t change playback."))}
+      >
+        <Show when={app.player.playing()} fallback={<Play size={19} />}>
+          <Pause size={19} />
+        </Show>
+      </button>
+      <a class="min-w-0 flex-1 hover:text-accent" href="/radio?catalog=ambient">
+        <p class="truncate font-semibold">{mix()?.name}</p>
+        <p class="text-sm text-muted">Ambient · Edit mix</p>
+      </a>
+      <CloseButton />
+    </div>
+  );
+}
+
 /** Name and artist, or a problem with playing it in their place. */
-function TrackInfo(props: { track: Track; note?: string }) {
+function TrackInfo(props: { track: Playable; note?: string }) {
   const app = useContext(AppContext);
   return (
     <div class="flex min-w-0 flex-1 items-center max-sm:col-span-2 max-sm:row-start-1">
@@ -96,24 +127,26 @@ function TrackInfo(props: { track: Track; note?: string }) {
           {props.note || joinInfo(props.track.artist, props.track.album)}
         </p>
       </div>
-      <For each={["shuffle", "repeat"] as const}>
-        {(mode) => (
-          <button
-            type="button"
-            class="icon-btn size-10"
-            aria-label={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
-            title={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
-            aria-pressed={app.settings.settings()[mode] ? "true" : "false"}
-            onClick={() =>
-              app.settings
-                .togglePlayback(mode)
-                .catch(() => app.notify("Couldn’t save playback preferences."))
-            }
-          >
-            {mode === "shuffle" ? <Shuffle size={17} /> : <Repeat size={17} />}
-          </button>
-        )}
-      </For>
+      <Show when={props.track.kind === "track"}>
+        <For each={["shuffle", "repeat"] as const}>
+          {(mode) => (
+            <button
+              type="button"
+              class="icon-btn size-10"
+              aria-label={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
+              title={mode === "shuffle" ? "Shuffle" : "Repeat queue"}
+              aria-pressed={app.settings.settings()[mode] ? "true" : "false"}
+              onClick={() =>
+                app.settings
+                  .togglePlayback(mode)
+                  .catch(() => app.notify("Couldn’t save playback preferences."))
+              }
+            >
+              {mode === "shuffle" ? <Shuffle size={17} /> : <Repeat size={17} />}
+            </button>
+          )}
+        </For>
+      </Show>
     </div>
   );
 }
@@ -226,7 +259,7 @@ function YouTubeBar() {
   const [blocked, setBlocked] = createSignal(false);
   const track = () => {
     const current = app.player.now();
-    return current?.kind === "track" ? current.track : undefined;
+    return current?.kind === "track" && "videoId" in current.track ? current.track : undefined;
   };
   const visible = () => app.settings.settings().videoVisible;
 
@@ -254,7 +287,13 @@ function YouTubeBar() {
     };
   });
   createEffect(app.player.now, (current) => {
-    if (current?.kind === "track" && !current.url) youtube?.load(current.track.videoId);
+    if (
+      current?.kind === "track" &&
+      "videoId" in current.track &&
+      current.track.videoId &&
+      !current.url
+    )
+      youtube?.load(current.track.videoId);
   });
 
   return (
@@ -299,13 +338,63 @@ function YouTubeBar() {
 }
 
 type Source =
-  | { kind: "track"; track: Track; url: string; hls: boolean }
+  | { kind: "track"; track: Playable; url: string; hls: boolean }
   | { kind: "broadcast"; item: Broadcast; stream: Stream; url: string; hls: boolean };
+
+function rememberPosition(media: HTMLMediaElement, track: Exclude<Playable, { kind: "track" }>) {
+  const bookmark = audioBookmark(track);
+  let disposed = false;
+  let last = 0;
+  const resume = () => {
+    void bookmark.read().then((seconds) => {
+      if (!disposed && track.kind === "chapter" && seconds === undefined && media.currentTime < 1)
+        bookmark.save(0);
+      if (
+        !disposed &&
+        media.currentTime < 1 &&
+        typeof seconds === "number" &&
+        seconds > 0 &&
+        seconds < media.duration
+      )
+        media.currentTime = seconds;
+    });
+  };
+  function save() {
+    if (media.ended) {
+      bookmark.finish();
+      return;
+    }
+    if (media.currentTime > 0 && media.currentTime !== last) {
+      last = media.currentTime;
+      bookmark.save(last);
+    }
+  }
+  const tick = () => {
+    if (Math.abs(media.currentTime - last) >= 10) save();
+  };
+  media.addEventListener("loadedmetadata", resume, { once: true });
+  media.addEventListener("timeupdate", tick);
+  media.addEventListener("pause", save);
+  media.addEventListener("ended", save);
+  window.addEventListener("pagehide", save);
+  return () => {
+    disposed = true;
+    save();
+    window.removeEventListener("pagehide", save);
+    media.removeEventListener("loadedmetadata", resume);
+    media.removeEventListener("timeupdate", tick);
+    media.removeEventListener("pause", save);
+    media.removeEventListener("ended", save);
+  };
+}
 
 function StreamBar(props: { source: Source }) {
   const app = useContext(AppContext);
   const source = props.source;
-  const video = source.kind === "broadcast" && source.item.space === "television";
+  const video =
+    source.kind === "broadcast"
+      ? source.item.space === "television"
+      : source.track.kind === "performance" && source.track.video;
   let media!: HTMLMediaElement;
   const [playing, setPlaying] = createSignal(false);
   const [problem, setProblem] = createSignal(
@@ -319,10 +408,17 @@ function StreamBar(props: { source: Source }) {
 
   onSettled(() => {
     if (problem()) return;
+    const release =
+      source.kind === "track" && source.track.kind !== "track"
+        ? rememberPosition(media, source.track)
+        : undefined;
     const stop = startStream(media, source.url, source.hls, (reason) => {
       setPlaying(false);
       if (source.kind === "broadcast") return setProblem(reason);
-      if (!app.player.trackFailed()) app.notify(reason);
+      if (!app.player.trackFailed()) {
+        if (source.track.kind === "chapter") setProblem(reason);
+        else app.notify(reason);
+      }
     });
     const timer = setInterval(() => {
       setTime(media.currentTime);
@@ -330,6 +426,7 @@ function StreamBar(props: { source: Source }) {
     }, 500);
     return () => {
       clearInterval(timer);
+      release?.();
       stop();
     };
   });
@@ -371,6 +468,7 @@ function StreamBar(props: { source: Source }) {
             ref={media$.ref}
             onPlay={media$.onPlay}
             onPause={media$.onPause}
+            onEnded={media$.onEnded}
             class="size-full"
             playsinline
             controls

@@ -16,7 +16,7 @@ export interface Channel {
   languages: string[];
   art?: string;
   link?: string;
-  streams: { url: string; label: string }[];
+  streams: { url: string; label: string; feed?: string }[];
 }
 
 interface RawChannel {
@@ -124,6 +124,7 @@ async function joinChannels(signal: AbortSignal): Promise<Channel[]> {
     const http = url.startsWith("http:");
     const labels = stream.labels ?? [];
     row.streams.push({
+      feed: stream.feed ?? feed?.id,
       url,
       label: joinInfo(stream.quality, feed?.name, ...labels, http && "HTTP") || "Stream",
     });
@@ -150,7 +151,7 @@ interface Directory {
 }
 
 const storage = createStore("lurkle-tv", "directory");
-const key = "channels-v1";
+const key = "channels-v2";
 const day = 24 * 60 * 60 * 1000;
 let current: Directory | undefined;
 let pending: Promise<Channel[]> | undefined;
@@ -186,6 +187,14 @@ async function channelDirectory(signal: AbortSignal): Promise<Channel[]> {
   return rows;
 }
 
+/** Recover the feed of a favorite saved before stream IDs were retained. */
+export async function favoriteFeeds(signal: AbortSignal) {
+  const feeds = new Map<string, string>();
+  for (const row of await channelDirectory(signal))
+    for (const stream of row.streams)
+      if (stream.feed) feeds.set(row.id + "|" + stream.url, stream.feed);
+  return feeds;
+}
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 const languageName = (code: string) => {
   try {

@@ -12,6 +12,8 @@ export const PROVIDER_SPACES = [
   "animeSeries",
   "books",
   "manga",
+  "audiobooks",
+  "comics",
   "music",
   "games",
 ] as const;
@@ -24,14 +26,19 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   animeSeries: "Anime series",
   books: "Books",
   manga: "Manga",
+  audiobooks: "Audiobooks",
+  comics: "Comics",
   music: "Music",
   games: "Games",
 };
 
 export const PROVIDER_MODES = ["link", "stream", "embed", "rom", "romm", "rommLocal"] as const;
 export type ProviderMode = (typeof PROVIDER_MODES)[number];
+function isReadingSpace(space: ProviderSpace) {
+  return space === "books" || space === "manga" || space === "comics" || space === "audiobooks";
+}
 export const canEmbed = (space: ProviderSpace) =>
-  space !== "books" && space !== "manga" && space !== "music" && space !== "games";
+  !isReadingSpace(space) && space !== "music" && space !== "games";
 export const MODE_LABEL: Record<ProviderMode, string> = {
   link: "External link",
   stream: "Direct stream",
@@ -238,12 +245,7 @@ const standardEbooks: Provider = {
 /** Search has free text only. Leave identifiers blank so {isbn|title} falls back to title. */
 export function bookSearchUrl(provider: Provider, query: string) {
   const title = query.trim();
-  if (
-    !title ||
-    (provider.space !== "books" && provider.space !== "manga") ||
-    provider.mode !== "link"
-  )
-    return;
+  if (!title || !isReadingSpace(provider.space) || provider.mode !== "link") return;
   try {
     const url = resolveTemplate(provider.url, { title, id: "", series: false });
     if (!isDirectStream(provider.mode, url)) return url;
@@ -253,7 +255,10 @@ export function bookSearchUrl(provider: Provider, query: string) {
   }
 }
 
-export function bookSearchProviders(providers: Provider[], space: "books" | "manga" = "books") {
+export function bookSearchProviders(
+  providers: Provider[],
+  space: "books" | "manga" | "audiobooks" | "comics" = "books",
+) {
   const available = providers.filter(
     (p) =>
       p.space === space && /\{(?:\w+\|)*title(?:\|\w+)*\}/.test(p.url) && bookSearchUrl(p, "test"),

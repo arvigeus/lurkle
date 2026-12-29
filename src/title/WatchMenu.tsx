@@ -27,12 +27,15 @@ type Choice = { provider: Provider; url: string } | { provider: Provider; proble
 export function WatchMenu(props: {
   item: Title | Book;
   ids: Partial<TemplateValues>;
+  read?: () => void;
+  listen?: () => void;
   selected?: Provider;
   onSelect?: (provider: Provider) => void;
 }) {
   const app = useContext(AppContext);
   const [adding, setAdding] = createSignal(false);
   const space = () => providerSpaceOf(props.item);
+  const audio = () => space() === "audiobooks";
   const choices = createMemo<Choice[]>(() => {
     const values = templateValues(
       props.item,
@@ -59,6 +62,8 @@ export function WatchMenu(props: {
   const primary = createMemo(() => {
     const item = props.item;
     if (item.space === "series") return;
+    if (audio() && props.listen) return { name: "Listen in Lurkle", run: props.listen };
+    if (props.read) return { name: "Read in Lurkle", run: props.read };
     if (item.kind === "book" && item.reader) {
       const url = item.reader;
       return { name: "Internet Archive", run: () => openExternal(url) };
@@ -83,8 +88,18 @@ export function WatchMenu(props: {
       }
     >
       <span class="flex items-center gap-2">
-        <Glasses size={18} />
-        Read
+        <Show
+          when={audio()}
+          fallback={
+            <>
+              <Glasses size={18} />
+              Read
+            </>
+          }
+        >
+          <Play size={16} />
+          Listen
+        </Show>
       </span>
     </Show>
   );
@@ -93,12 +108,18 @@ export function WatchMenu(props: {
       <SplitMenu
         label={label()}
         action={primary()}
-        options={props.item.kind === "book" ? "Reading options" : "Watch options"}
+        options={
+          audio()
+            ? "Listening options"
+            : props.item.kind === "book"
+              ? "Reading options"
+              : "Watch options"
+        }
       >
         <Show when={props.item.kind === "book" && props.item.reader}>
           {(reader) => (
             <MenuItem note="Internet Archive" onClick={() => openExternal(reader())}>
-              Read scan
+              Open on Internet Archive
             </MenuItem>
           )}
         </Show>
@@ -156,20 +177,25 @@ function LinkItem(props: { link: TitleLink }) {
   return (
     <div class="flex items-center">
       <div class="min-w-0 flex-1">
-        <MenuItem onClick={() => openExternal(props.link.url)} note="Your link">
+        <MenuItem
+          onClick={() => openExternal(props.link.url)}
+          note={app.links.remote(props.link) ? "Subscribed list" : "Your link"}
+        >
           {props.link.name}
         </MenuItem>
       </div>
-      <button
-        type="button"
-        class="icon-btn size-9"
-        aria-label={"Remove link " + props.link.name}
-        onClick={() =>
-          app.links.remove(props.link).catch(() => app.notify("Couldn’t remove the link."))
-        }
-      >
-        <Trash size={16} />
-      </button>
+      <Show when={!app.links.remote(props.link)}>
+        <button
+          type="button"
+          class="icon-btn size-9"
+          aria-label={"Remove link " + props.link.name}
+          onClick={() =>
+            app.links.remove(props.link).catch(() => app.notify("Couldn’t remove the link."))
+          }
+        >
+          <Trash size={16} />
+        </button>
+      </Show>
     </div>
   );
 }

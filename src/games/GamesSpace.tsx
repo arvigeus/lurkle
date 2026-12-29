@@ -139,9 +139,18 @@ export default function GamesSpace() {
     }
   }
   const [importSystem, setImportSystem] = createSignal("");
+  const subscribed = createMemo(() => {
+    const localUrls = new Set(Array.from(saved().values(), (g) => g.url).filter(Boolean));
+    const entries = new Map<string, Entry>();
+    for (const game of app.settings.providerList()?.games ?? []) {
+      if (saved().has(game.id) || ("url" in game && localUrls.has(game.url))) continue;
+      entries.set(game.id, game);
+    }
+    return entries;
+  });
   const all = createMemo(() => {
     const games = new Map<string, Entry>(catalog());
-    for (const [id, entry] of saved()) {
+    for (const [id, entry] of [...subscribed(), ...saved()]) {
       const match = catalog().get(id);
       games.set(id, match && match.system === entry.system ? { ...entry, ...match } : entry);
     }
@@ -299,7 +308,8 @@ export default function GamesSpace() {
       system: "Web",
     });
   }
-  const editing = () => (modal() === "edit" ? current() : undefined);
+  const editing = () =>
+    modal() === "edit" && !subscribed().has(selected()) ? current() : undefined;
   function importFiles(input: HTMLInputElement) {
     const files = Array.from(input.files ?? []);
     input.value = "";
@@ -505,10 +515,19 @@ export default function GamesSpace() {
               back={closeGame}
               favorite={
                 <button
+                  title={
+                    subscribed().has(game().id)
+                      ? game().favorite
+                        ? "From subscribed list"
+                        : "Save a local favorite"
+                      : "Favorite"
+                  }
                   aria-label="Favorite"
                   aria-pressed={game().favorite ? "true" : "false"}
                   class={["icon-btn", ACTION_ICON]}
-                  disabled={!ready() || busy()}
+                  disabled={
+                    !ready() || busy() || (subscribed().has(game().id) && !!game().favorite)
+                  }
                   onClick={() => void save({ ...game(), favorite: !game().favorite })}
                 >
                   <Star size={20} fill={game().favorite ? "currentColor" : "none"} />
@@ -548,7 +567,7 @@ export default function GamesSpace() {
                       canImport={ready() && !busy()}
                     />
                   </Show>
-                  <Show when={installed(game())}>
+                  <Show when={installed(game()) && !subscribed().has(game().id)}>
                     <Show when={game().url}>
                       <button
                         class={["icon-btn", ACTION_ICON]}

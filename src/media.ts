@@ -42,11 +42,12 @@ export interface Title extends ExternalIds {
 export interface Book {
   kind: "book";
   space: "books";
-  /** Open Library work (OL45804W) or AniList manga (manga-30002). */
+  /** Open Library work, AniList manga or shelf-prefixed Internet Archive identifier. */
   id: string;
   name: string;
   author?: string;
   authorKey?: string;
+  romaji?: string;
   year?: string;
   language?: string;
   isbn?: string;
@@ -70,6 +71,59 @@ export interface Track {
   art?: string;
 }
 
+export interface Podcast {
+  kind: "podcast";
+  space: "music";
+  id: string;
+  name: string;
+  artist?: string;
+  art?: string;
+  link?: string;
+}
+export interface Episode extends Omit<Track, "kind" | "videoId"> {
+  kind: "episode";
+  id: string;
+  url: string;
+}
+export interface Chapter extends Omit<Episode, "kind" | "space"> {
+  kind: "chapter";
+  space: "books";
+  bookId: string;
+  nextId?: string;
+}
+export interface Concert {
+  kind: "concert";
+  space: "music";
+  id: string;
+  name: string;
+  artist?: string;
+  parts: { name: string; url: string }[];
+}
+export interface Performance extends Omit<Episode, "kind" | "url"> {
+  kind: "performance";
+  videoId?: string;
+  url?: string;
+  video?: boolean;
+}
+export type Playable = Track | Episode | Chapter | Performance;
+export interface Recording {
+  source: "freesound" | "commons";
+  id: number;
+  name: string;
+  artist: string;
+  license: string;
+  url: string;
+  duration: number;
+}
+export const recordingKey = (clip: Recording) => clip.source + "/" + clip.id;
+export interface Mix {
+  online?: (Recording & { level: number })[];
+  kind: "mix";
+  space: "radio";
+  name: string;
+  levels: number[];
+}
+
 export type MusicCollectionType = "artists" | "albums" | "playlists";
 
 export interface MusicCollection {
@@ -83,6 +137,8 @@ export interface MusicCollection {
 }
 
 export interface Stream {
+  /** iptv-org regional or language feed for XMLTV. */
+  feed?: string;
   url: string;
   /** Quality, codec or feed, for the stream picker. */
   label: string;
@@ -104,9 +160,9 @@ export interface Broadcast {
   streams: Stream[];
 }
 
-export type Item = Title | Book | Track | MusicCollection | Broadcast;
+export type Item = Title | Book | Playable | Concert | Podcast | Mix | MusicCollection | Broadcast;
 /** Items that can be favorites. Collections open in place instead. */
-export type Saveable = Exclude<Item, MusicCollection>;
+export type Saveable = Exclude<Item, MusicCollection | Chapter | Performance>;
 
 /** Path segment of a title page, such as tmdb-603 or tt0133093. */
 export function titleSlug(ref: TitleRef): string {
@@ -151,6 +207,22 @@ export function itemKey(item: Item): string {
       return item.space + "/" + titleSlug(item.ref);
     case "book":
       return "books/" + item.id;
+    case "mix":
+      return (
+        "radio/mix/" +
+        item.levels.join("-") +
+        (item.online ?? [])
+          .map((x) => "/" + recordingKey(x) + "/" + x.level)
+          .sort()
+          .join("")
+      );
+    case "chapter":
+      return "books/" + item.bookId + "/" + item.id;
+    case "performance":
+    case "concert":
+    case "episode":
+    case "podcast":
+      return "music/" + item.kind + "/" + item.id;
     case "track":
       return "music/" + item.videoId;
     case "collection":

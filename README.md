@@ -57,10 +57,10 @@ The same movie opens in Lurkle, with the links you chose. This works with
 | ---------- | ----------------------------------------------------------------------------------- |
 | Movies     | Film catalogs, details and watch providers, with anime catalogs available.          |
 | Series     | Series catalogs, episodes and watch providers, with anime catalogs available.       |
-| Music      | YouTube Music charts and search, with playback that continues as you browse.        |
-| Books      | Open Library search, public scans and reading links.                                |
-| Radio      | Radio Browser stations and stream playback.                                         |
-| Television | iptv-org channels and stream playback.                                              |
+| Music      | YouTube Music, podcasts and live concert recordings.                                |
+| Books      | Open Library, public scans, audiobooks, comics and manga.                           |
+| Radio      | Radio Browser stations and layered ambient sounds.                                  |
+| Television | iptv-org channels, stream playback and XMLTV program schedules.                     |
 | Games      | A game catalog, local ROMs and web-game links. See the [game guide](docs/games.md). |
 
 ## Providers
@@ -92,11 +92,68 @@ Choose how each provider opens.
   and video files or HLS streams from a server you control. Addresses ending in
   `.mp4`, `.mp3`, `.m3u8` and other media extensions always play this way.
 
+### Live concerts
+
+Choose **Live Concerts** in Music to search the [Live Music Archive](https://archive.org/details/etree)
+and open a show in its embedded player. Star a show to save it.
+
+Use **+** for your own concerts. Paste one HTTPS URL per line in performance
+order. You can label a line with `Encore | https://…`. Expand a multipart show
+and select any part to start there. Consecutive YouTube videos and direct audio
+or video files play in order. For a full YouTube playlist, paste its playlist
+page. Playlists, Vimeo and Archive pages open in separate embedded players.
+Other pages open in a new tab. Select the pencil to rename, reorder or delete
+a show. Personal concerts are saved in Favorites and included in its backups.
+
+### Podcasts and ambient sounds
+
+Choose **Podcasts** in the Music heading for regional charts and show search.
+Open a show to filter up to 200 recent episodes. Star a show or an individual
+episode to keep it in Podcasts favorites. The player remembers unfinished
+episodes in this browser. Song providers, shuffle and repeat apply only to songs.
+
+Choose **Ambient** in the Radio heading. Tap a sound or move its slider
+to start a layer. Star the mix to save its levels in Ambient favorites. The
+player pauses all layers together. Select **Edit mix** to return while browsing.
+Layer rain, ocean, wind, fire, thunder, café chatter, a fan, a train, or white,
+pink and brown noise. [Café by Ultra-Edward](https://freesound.org/people/Ultra-Edward/sounds/823831/)
+and [Thunder by TRP](https://freesound.org/people/TRP/sounds/717845/) stream
+CC0 Freesound previews without a key. The browser synthesizes the other nine layers locally.
+
+Search Ambient for short recordings from Wikimedia Commons. Add a Freesound
+API key in Settings to include CC0 previews from Freesound. Searches go directly
+to the services. Tap a recording to layer it, or its credit to see the source
+and license. Clear the search to adjust all active layers together. Saved mixes
+store links and levels, so online layers require a connection and can become
+unavailable. Freesound's [free API terms](https://freesound.org/docs/api/terms_of_use.html)
+cover noncommercial use.
+
 ### Books
 
+Choose **Audiobooks** or **Comics** in the Books heading to explore LibriVox
+recordings and comics on the Internet Archive without an API key. Search by
+title or creator and filter by year. **Listen** resumes the audiobook in Lurkle at the saved
+chapter and position. Select a row under **Chapters** to jump to a recording.
+The player advances automatically. **Listening options** still includes the
+Internet Archive page. Each catalog accepts its own external search providers
+using `{title}` or direct links using the Archive identifier `{id}`.
+
+**Read** opens public Internet Archive scans and Project Gutenberg text in
+Lurkle. Use the arrows, swipe, or enter a page number. Zoom in to read small
+print. For collections, use the volume picker. When both formats are available,
+switch between **Scan** and **Plain text**. The reader remembers your last
+format and saves separate page positions for each in this browser. Plain text
+uses stable sections, so its page numbers differ from the printed edition.
+Titles without supported public pages keep their external reading options.
+
 Choose **Manga** in the Books heading to browse AniList without an API key.
-Filter by genre, year, score or publication status. Add **Manga** external links
-for the **Read** and **Search on…** menus.
+Filter by genre, year, score or publication status. **Read** looks up the same
+AniList ID on MangaDex and opens hosted English chapters. Use the chapter
+picker or turn past the end of a chapter to continue. Manga starts in
+right-to-left mode. Press Left or swipe right to advance. Use **RTL** to
+switch direction. Lurkle remembers the chapter, page and direction per title
+in this browser. For missing titles and external-only releases, use the
+**Reading options** menu to open another provider.
 
 The **Read** menu includes Open Library and, when available, Internet Archive
 scans, Project Gutenberg and Standard Ebooks. Add external links for other
@@ -127,6 +184,36 @@ Letterboxd, IMDb, MyAnimeList, Goodreads and sample game servers. Replace the
 
 > **Only add providers and lists from people you trust.** A provider decides
 > where Watch online, Read or Play sends you, and a list can change at any time.
+
+### Share a library across devices
+
+Use the same **Provider list URL** on each device. The JSON object can also
+include `games`, `links` (movies and series), and `favorites`. Copy these arrays
+from an export, or host a selective export containing only those sections and
+providers. Concerts can stay in `favorites` or go in a separate `concerts`
+array in the provider file. For example, a list with just one concert could be
+
+```json
+{
+  "format": "lurkle.providers",
+  "version": 1,
+  "concerts": [
+    {
+      "kind": "concert",
+      "space": "music",
+      "id": "local-summer-show",
+      "name": "Summer show",
+      "parts": [{ "name": "Opening set", "url": "https://example.org/set.mp4" }]
+    }
+  ]
+}
+```
+
+Keep IDs stable across updates. Lists are read-only and limited to 1 MB.
+Edit the hosted file to update all devices. Local entries take priority over
+duplicates. Unsubscribing removes the shared entries and keeps your local data.
+Export includes only local entries and, if selected, the subscription URL.
+Never host a full backup. Anyone with the URL may be able to read the file.
 
 ### Links for one title
 
@@ -168,7 +255,7 @@ files cannot be imported.
 | `{isbn}`, `{artist}`    | ISBN and author of a book. `{artist}` also for music    |
 | `{kind:movie\|tv}`      | `movie` for movies, `tv` for series. Any two words work |
 
-For Books, `{id}` identifies an Open Library work. Use `{archiveId}`,
+For the default Books catalog, `{id}` identifies an Open Library work. Use `{archiveId}`,
 `{gutenbergId}` or `{standardEbooksId}` for direct links to those catalogs.
 
 Separate alternatives with a pipe, for example `{isbn|title}`. Lurkle picks the
@@ -268,6 +355,7 @@ each service in Settings to get one.
 | [MDBList](https://mdblist.com/preferences/)                 | More scores                                                                             |
 | [MyAnimeList](https://myanimelist.net/apiconfig)            | MyAnimeList scores and catalog                                                          |
 | [Watchmode](https://api.watchmode.com/requestApiKey/)       | Where a title streams                                                                   |
+| [Freesound](https://freesound.org/apiv2/apply)              | Ambient recording search                                                                |
 | [OpenSubtitles](https://www.opensubtitles.com/en/consumers) | Subtitles tab                                                                           |
 
 Without a TMDB key, Movies come from Cinemeta and Series from TVmaze.
@@ -313,6 +401,13 @@ Opening Television fetches five datasets directly from iptv-org. The browser
 caches the combined directory in IndexedDB for 24 hours. The next lookup
 refreshes it, keeping the previous list available if the refresh fails.
 
+The calendar icon opens the selected stream’s schedule in local time. It
+appears only when an XMLTV guide has a matching channel and feed with
+current or upcoming programs. Television loads compressed guides from
+[Broadcast Atlas](https://broadcastatlas.com/) and [Kanya](https://epg.kanya.io/us/guide.xml.gz)
+through the Worker. The browser processes them incrementally and keeps the
+directory usable if either guide is unavailable.
+
 [Architecture](docs/architecture.md) explains how the code is organized and
 [the design notes](docs/decisions.md) explain why. See [performance](docs/performance.md)
 for a comparison with the old app.
@@ -331,6 +426,14 @@ for a comparison with the old app.
   passes through `/api/mal` because MyAnimeList blocks browsers. The Worker
   doesn't store it. OMDb, MDBList, Watchmode and older TMDB keys travel in
   request URLs, so they can appear in network logs.
+- `/api/manga` sends title and chapter lookups to MangaDex. The browser loads
+  individual pages directly from MangaDex delivery servers.
+- `/api/gutenberg` requests the plain text of a public book by numeric ID.
+  Scanned pages load directly from the Internet Archive. Reading positions
+  stay in this browser and are excluded from backups.
+- `/api/podcasts` looks up charts, searches and show IDs in Apple Podcasts.
+  Audio plays directly from episode hosts. Podcast and audiobook positions stay in this
+  browser and are excluded from backups.
 - `/api/music` receives only Music lookups, such as searches and the region.
   Public responses can be cached.
 

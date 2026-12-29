@@ -1,5 +1,6 @@
 // Hosted lists and backups use the same human-readable provider entries.
 import * as v from "valibot";
+import { Concert, librarySections } from "../schemas";
 import { ServiceError } from "../lib/http";
 import {
   validProvider,
@@ -46,22 +47,30 @@ export const ProviderEntry = v.pipe(
 
 export const backupHeader = { format: "lurkle.backup", version: 2 } as const;
 
+const sections = {
+  ...librarySections,
+  concerts: v.optional(v.array(Concert)),
+  providers: v.optional(v.array(v.unknown()), []),
+};
 const ProviderFile = v.union([
   v.object({
     format: v.literal(backupHeader.format),
     version: v.literal(backupHeader.version),
-    providers: v.array(v.unknown()),
+    ...sections,
   }),
   v.array(v.unknown()),
   v.object({
     format: v.optional(v.literal(FORMAT)),
     version: v.optional(v.literal(VERSION)),
-    providers: v.array(v.unknown()),
+    ...sections,
   }),
 ]);
 
 /** Read a provider file. Throws an error that names what is wrong. */
 export function readProviders(text: string): Provider[] {
+  return readList(text).providers;
+}
+export function readList(text: string) {
   if (text.length > MAX_FILE_SIZE) throw new ServiceError("The provider file is larger than 1 MB.");
   let data: unknown;
   try {
@@ -72,9 +81,16 @@ export function readProviders(text: string): Provider[] {
   const file = v.safeParse(ProviderFile, data);
   if (!file.success)
     throw new ServiceError("This isn’t a Lurkle provider file of a known version.");
-  const rows = Array.isArray(file.output) ? file.output : file.output.providers;
-  if (!rows.length) throw new ServiceError("The file has no providers.");
-  return rows.map((row, index) => {
+  const {
+    providers: rows,
+    games,
+    links,
+    favorites = [],
+    concerts = [],
+  } = Array.isArray(file.output) ? { providers: file.output } : file.output;
+  if (!rows.length && !games?.length && !links?.length && !favorites.length && !concerts.length)
+    throw new ServiceError("The file has no providers or library entries.");
+  const providers = rows.map((row, index) => {
     const entry = v.safeParse(ProviderEntry, row);
     if (!entry.success)
       throw new ServiceError(
@@ -82,6 +98,7 @@ export function readProviders(text: string): Provider[] {
       );
     return entry.output;
   });
+  return { providers, games, links, favorites: [...favorites, ...concerts] };
 }
 
 export function providerEntry(p: Provider) {

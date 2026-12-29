@@ -1,8 +1,9 @@
 // Everything Lurkle keeps lives in this browser, in one IndexedDB database. Each
 // concern has its own key, so saving favorites never rewrites the settings.
-import { clear, createStore, getMany, set, setMany } from "idb-keyval";
+import { get, del, clear, createStore, getMany, set, setMany } from "idb-keyval";
 import * as v from "valibot";
 import * as schema from "./schemas";
+import type { Chapter, Episode, Performance } from "./media";
 import { DEFAULT_SETTINGS } from "./settings/services";
 
 const db = createStore("lurkle", "data");
@@ -100,6 +101,68 @@ export function saveAll(values: Partial<Stored>): Promise<void> {
   return setMany(Object.entries(values), db);
 }
 
-export const clearAll = () => clear(db);
+// A player being unmounted after Clear all must not recreate its bookmark.
+let generation = 0;
+export interface ReadingPosition {
+  edition: string;
+  volume: string;
+  chapter?: string;
+  rtl?: boolean;
+  page: number;
+}
+export function readingBookmark(key: string) {
+  const opened = generation;
+  const prefix = "reading/" + key + "/";
+  return {
+    last: () => get<string>(prefix + "last", db).catch(() => undefined),
+    read: (kind: "scan" | "text" | "manga") =>
+      get<ReadingPosition>(prefix + kind, db).catch(() => undefined),
+    save: (kind: "scan" | "text" | "manga", position: ReadingPosition) =>
+      opened === generation
+        ? setMany(
+            [
+              [prefix + "last", kind],
+              [prefix + kind, position],
+            ],
+            db,
+          )
+        : Promise.resolve(),
+  };
+}
+type BookPosition = { chapter: string; seconds: number };
+export function bookPosition(bookId: string) {
+  return get<BookPosition>("audiobook/" + bookId, db).catch(() => undefined);
+}
+export function audioBookmark(track: Episode | Chapter | Performance) {
+  const key = track.kind === "chapter" ? "audiobook/" + track.bookId : track.kind + "/" + track.id;
+  const opened = generation;
+  return {
+    async read() {
+      if (track.kind !== "chapter") return get<number>(key, db).catch(() => undefined);
+      const saved = await bookPosition(track.bookId);
+      return saved?.chapter === track.id ? saved.seconds : undefined;
+    },
+    save(seconds: number) {
+      if (opened !== generation || !Number.isFinite(seconds)) return;
+      const value =
+        track.kind === "chapter"
+          ? { chapter: track.id, seconds: Math.floor(seconds) }
+          : Math.floor(seconds);
+      void set(key, value, db).catch(() => {});
+    },
+    finish() {
+      if (opened !== generation) return;
+      void (
+        track.kind === "chapter" && track.nextId
+          ? set(key, { chapter: track.nextId, seconds: 0 }, db)
+          : del(key, db)
+      ).catch(() => {});
+    },
+  };
+}
+export const clearAll = () => {
+  generation++;
+  return clear(db);
+};
 
 export type { Stored };

@@ -17,8 +17,8 @@ export type SettingsRequest = { newProvider?: ProviderSpace };
 
 export function createApp(data: Stored) {
   const settings = createSettingsState(data);
-  const favorites = createFavorites(data.favorites);
-  const links = createLinks(data.links);
+  const favorites = createFavorites(data.favorites, () => settings.providerList()?.favorites ?? []);
+  const links = createLinks(data.links, () => settings.providerList()?.links ?? []);
   const notices = createNotices();
   const player = createPlayer(settings.providers, settings.settings);
   const [remembered, setRemembered] = createSignal(data.remembered);

@@ -20,3 +20,13 @@ export function bestIsbn(values: string[] = []) {
   }
   return short;
 }
+
+export type ArchiveShelf = "audiobooks" | "comics";
+export function archiveShelf(value?: string): ArchiveShelf | undefined {
+  return value === "audiobooks" || value === "comics" ? value : undefined;
+}
+export function archiveBookId(id: string) {
+  const match = /^(audiobooks|comics)-([\w-][\w.-]*)$/.exec(id);
+  const shelf = archiveShelf(match?.[1]);
+  return match && shelf ? { shelf, identifier: match[2] } : undefined;
+}

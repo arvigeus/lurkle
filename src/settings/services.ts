@@ -3,6 +3,12 @@ import { browserRegion } from "../lib/locale";
 
 export const SERVICES = [
   {
+    key: "freesound",
+    name: "Freesound",
+    hint: "API key",
+    page: "https://freesound.org/apiv2/apply",
+  },
+  {
     key: "tmdb",
     name: "TMDB",
     hint: "Key or token",

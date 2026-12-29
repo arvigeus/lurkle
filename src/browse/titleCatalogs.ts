@@ -1,5 +1,6 @@
 // Which catalog answers Movies, Series and Books, and the filters each offers.
 // The answer depends on the keys a person saved and on what they ask for.
+import type { ArchiveShelf } from "../lib/bookIds";
 import { ApiLimitError } from "../lib/http";
 import { countryOptions } from "../lib/regions";
 import type { Book, Title } from "../media";
@@ -25,6 +26,7 @@ export interface TitleSelection {
   /** Books can keep to the Internet Archive's public scans. */
   archive: boolean;
   manga: boolean;
+  shelf?: ArchiveShelf;
   query: string;
   searchBy?: string;
   filters: Filters;
@@ -37,10 +39,11 @@ export type TitleCatalog =
   | "tvmaze"
   | "anime"
   | "openlibrary"
+  | ArchiveShelf
   | "manga";
 
 export function catalogOf(s: Omit<TitleSelection, "filters">, keys: Keys): TitleCatalog {
-  if (s.space === "books") return s.manga ? "manga" : "openlibrary";
+  if (s.space === "books") return s.manga ? "manga" : (s.shelf ?? "openlibrary");
   if (s.anime) return "anime";
   if (keys.tmdb) return "tmdb";
   if (s.query && keys.omdb) return "omdb";
@@ -67,6 +70,9 @@ export function titleFields(
   const film = s.space === "books" ? "movies" : s.space;
   const searching = !!s.query;
   switch (catalog) {
+    case "audiobooks":
+    case "comics":
+      return [...yearFields(1), sortField({ newest: "Newest", oldest: "Oldest" })];
     case "openlibrary":
       return [
         { type: "text", key: "subject", label: "Subject", placeholder: "Fantasy, history…" },
@@ -162,6 +168,15 @@ export async function browseTitles(
   const { space, query, filters } = s;
   if (space === "books" && s.manga)
     return (await import("../sources/anilist")).browseManga(query, page, filters, signal);
+  if (space === "books" && s.shelf)
+    return (await import("../sources/archiveBooks")).browseArchiveBooks(
+      s.shelf,
+      query,
+      page,
+      filters,
+      signal,
+      s.searchBy,
+    );
   if (space === "books")
     return (await import("../sources/openlibrary")).browseBooks(
       query,
@@ -214,6 +229,12 @@ export async function browseTitles(
 }
 
 export function searchModes(s: Omit<TitleSelection, "filters">, keys: Keys) {
+  if (s.shelf)
+    return [
+      ["", "All"],
+      ["title", "Title"],
+      ["creator", "Creator"],
+    ];
   if (s.anime || s.manga)
     return [
       ["", "Title"],

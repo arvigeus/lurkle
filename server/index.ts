@@ -1,8 +1,12 @@
+import { handleGuide } from "./guide";
 import { gameDetails } from "./gameDetails";
 import { gameMetadata } from "./gameMetadata";
 // The Worker runs only for /api; static assets serve everything else.
 import { gamePlayer } from "./gamePlayer";
+import { handleGutenberg } from "./gutenberg";
+import { handleManga } from "./manga";
 import { handleMal } from "./mal";
+import { handlePodcasts } from "./podcasts";
 import { handleMusic } from "./music";
 import { privateJson } from "./respond";
 
@@ -14,8 +18,12 @@ export async function route(
   const { pathname } = new URL(request.url);
   if (pathname === "/api/game-player") return gamePlayer();
   if (
+    pathname !== "/api/guide" &&
     pathname !== "/api/game-details" &&
     pathname !== "/api/game-metadata" &&
+    pathname !== "/api/gutenberg" &&
+    pathname !== "/api/podcasts" &&
+    pathname !== "/api/manga" &&
     pathname !== "/api/music" &&
     pathname !== "/api/mal"
   )
@@ -30,6 +38,10 @@ export async function route(
     response.headers.set("Retry-After", "60");
     return response;
   }
+  if (pathname === "/api/guide") return handleGuide(request, waitUntil);
+  if (pathname === "/api/manga") return handleManga(request);
+  if (pathname === "/api/gutenberg") return handleGutenberg(request);
+  if (pathname === "/api/podcasts") return handlePodcasts(request);
   if (pathname === "/api/game-details") return gameDetails(request);
   if (pathname === "/api/game-metadata") return gameMetadata(request);
   return pathname === "/api/music" ? handleMusic(request, waitUntil) : handleMal(request);

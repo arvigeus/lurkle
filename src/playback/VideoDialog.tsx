@@ -170,7 +170,9 @@ function EmbeddedPlayer(props: { name: string; url: string; sandbox: boolean }) 
               }
               allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
               allowfullscreen
-              referrerpolicy="no-referrer"
+              referrerpolicy={
+                origin === "https://www.youtube.com" ? "strict-origin" : "no-referrer"
+              }
               src={props.url}
             />
           )}

@@ -1,3 +1,4 @@
+import { archiveBookId } from "../lib/bookIds";
 import type { Title, Book } from "../media";
 import type { Provider, ProviderSpace, TemplateValues } from "./provider";
 
@@ -7,7 +8,8 @@ interface Episode {
 }
 
 export function providerSpaceOf(item: Title | Book): ProviderSpace {
-  if (item.kind === "book") return item.id.startsWith("manga-") ? "manga" : "books";
+  if (item.kind === "book")
+    return item.id.startsWith("manga-") ? "manga" : (archiveBookId(item.id)?.shelf ?? "books");
   return item.ref.source === "anime"
     ? item.space === "movies"
       ? "animeMovies"
@@ -23,7 +25,7 @@ export function templateValues(
   if (item.kind === "book")
     return {
       title: item.name,
-      id: item.id,
+      id: archiveBookId(item.id)?.identifier ?? item.id,
       anilistId: item.id.startsWith("manga-") ? Number(item.id.slice(6)) : undefined,
       series: false,
       isbn: item.isbn,

@@ -1,4 +1,5 @@
 // Which title a page address names, from the item the link carried or a lookup.
+import { archiveBookId } from "../lib/bookIds";
 import * as v from "valibot";
 import { itemPath, parseTitleSlug, titleSlug, type Book, type Title } from "../media";
 import { Favorite } from "../schemas";
@@ -48,6 +49,13 @@ export async function resolveTitle(
     if (/^manga-[1-9]\d*$/.test(slug)) {
       const manga = await (await import("../sources/anilist")).mangaDetails(slug, signal);
       return { kind: "found", item: manga.book };
+    }
+    const ref = archiveBookId(slug);
+    if (ref) {
+      const details = await (await import("../sources/archiveBooks")).archiveDetails(ref, signal);
+      return details
+        ? { kind: "found", item: details.book }
+        : missing("Internet Archive doesn’t list this title.");
     }
     const { bookById, workOfEdition } = await import("../sources/openlibrary");
     if (/^OL\d+W$/.test(slug)) {

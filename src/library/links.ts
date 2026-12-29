@@ -46,7 +46,7 @@ export function newLink(title: Title, address: string, name = ""): TitleLink {
 
 export type Links = ReturnType<typeof createLinks>;
 
-export function createLinks(initial: TitleLink[]) {
+export function createLinks(initial: TitleLink[], subscribed: () => TitleLink[] = () => []) {
   const [all, setAll] = createSignal(initial);
   async function store(next: TitleLink[]) {
     await save("links", next);
@@ -55,7 +55,15 @@ export function createLinks(initial: TitleLink[]) {
   return {
     all,
     /** Links of a title, oldest first. */
-    of: (title: Title) => all().filter((link) => belongsTo(link, title)),
+    remote: (link: TitleLink) => !all().includes(link),
+    of: (title: Title) => {
+      const seen = new Set<string>();
+      return [...all(), ...subscribed()].filter((link) => {
+        if (!belongsTo(link, title) || seen.has(link.url)) return false;
+        seen.add(link.url);
+        return true;
+      });
+    },
     async add(title: Title, link: TitleLink) {
       if (all().some((x) => belongsTo(x, title) && x.url === link.url))
         throw new ServiceError("This title already has that link.");
