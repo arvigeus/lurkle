@@ -15,9 +15,15 @@ import { joinInfo } from "../lib/text";
 import { AppContext } from "../app/context";
 import { bookPosition } from "../storage";
 import { TrackRow } from "../music/TrackRow";
-import { readingSources } from "../sources/reading";
+import {
+  readingSources,
+  loadReading,
+  scanLabel,
+  type ReadingSource,
+  type Volume,
+} from "../sources/reading";
 import { audiobookChapters } from "../sources/audiobooks";
-import { Pending, Problem } from "../ui/Status";
+import { Pending, Problem, Section } from "../ui/Status";
 import type { Book, Chapter } from "../media";
 import { bookDetails, largeCover, otherEditionIds } from "../sources/openlibrary";
 import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
@@ -95,7 +101,8 @@ export default function BookView(props: { book: Book }) {
     },
   );
   const sources = createMemo(() => readingSources(props.book, ids().gutenbergId));
-  const [reading, setReading] = createSignal<string>();
+  const [reading, setReading] = createSignal<{ id: string; selection?: Selection }>();
+
   const details = createFetch(async (signal) => {
     const id = props.book.id;
     if (id.startsWith("appleaudio-"))
@@ -120,6 +127,13 @@ export default function BookView(props: { book: Book }) {
       : bookDetails(id, signal);
   });
   const tabs = () => bookTabs(props.book);
+  const parts = () =>
+    tabs().find(
+      (t) =>
+        t === "issues" ||
+        t === "volumes" ||
+        (t === "chapters" && props.book.id.startsWith("manga-")),
+    );
   const tab = () => tabs().find((t) => t === address.tab()) ?? tabs()[0];
   return (
     <>
@@ -135,15 +149,25 @@ export default function BookView(props: { book: Book }) {
           <WatchMenu
             item={props.book}
             ids={ids()}
-            read={sources().length ? () => setReading(props.book.id) : undefined}
+            browse={
+              parts()
+                ? { label: "Browse " + parts(), run: () => address.set({ tab: parts() }) }
+                : undefined
+            }
+            read={sources().length ? () => setReading({ id: props.book.id }) : undefined}
             listen={
               archiveBookId(props.book.id)?.shelf === "audiobooks" ? () => void listen() : undefined
             }
           />
         }
       />
-      <Show when={reading() === props.book.id && sources().length}>
-        <Reader book={props.book} sources={sources()} onClose={() => setReading(undefined)} />
+      <Show when={reading()?.id === props.book.id && sources().length}>
+        <Reader
+          selection={reading()?.selection}
+          book={props.book}
+          sources={sources()}
+          onClose={() => setReading(undefined)}
+        />
       </Show>
       <Tabs
         tabs={tabs()}
@@ -153,38 +177,75 @@ export default function BookView(props: { book: Book }) {
       />
       <div class={COLUMN}>
         <Show
-          when={tab() === "chapters"}
-          fallback={<BookTabContent tab={tab()} book={props.book} details={details} />}
-        >
-          <Show
-            when={!failed()}
-            fallback={
-              <Problem
-                error={null}
-                fallback="Couldn’t load the chapters."
-                retry={() => setRetry((n) => n + 1)}
-              />
-            }
-          >
-            <Show when={chapters()} fallback={<Pending text="Loading chapters…" />}>
-              {(rows) => (
-                <ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
-                  <For
-                    each={rows()}
-                    fallback={
-                      <li class="text-muted">
-                        No playable chapters found. Try Internet Archive under Listening options.
-                      </li>
-                    }
-                  >
-                    {(chapter) => <TrackRow track={chapter} queue={rows} />}
-                  </For>
-                </ul>
-              )}
+          when={tab() === parts()}
+          fallback={
+            <Show
+              when={tab() === "chapters"}
+              fallback={<BookTabContent tab={tab()} book={props.book} details={details} />}
+            >
+              <Show
+                when={!failed()}
+                fallback={
+                  <Problem
+                    error={null}
+                    fallback="Couldn’t load the chapters."
+                    retry={() => setRetry((n) => n + 1)}
+                  />
+                }
+              >
+                <Show when={chapters()} fallback={<Pending text="Loading chapters…" />}>
+                  {(rows) => (
+                    <ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
+                      <For
+                        each={rows()}
+                        fallback={
+                          <li class="text-muted">
+                            No playable chapters found. Try Internet Archive under Listening
+                            options.
+                          </li>
+                        }
+                      >
+                        {(chapter) => <TrackRow track={chapter} queue={rows} />}
+                      </For>
+                    </ul>
+                  )}
+                </Show>
+              </Show>
             </Show>
-          </Show>
+          }
+        >
+          <Section loading={"Loading " + parts() + "…"}>
+            <VolumeList
+              source={sources()[0]}
+              open={(selection) => setReading({ id: props.book.id, selection })}
+            />
+          </Section>
         </Show>
       </div>
     </>
+  );
+}
+
+type Selection = { edition: string; volumes: Volume[]; index: number };
+function VolumeList(props: { source: ReadingSource; open: (selection: Selection) => void }) {
+  const result = createFetch((signal) => loadReading(props.source, signal));
+  return (
+    <ul class="divide-y divide-line">
+      <For each={result().volumes}>
+        {(volume, index) => (
+          <li>
+            <button
+              class="flex w-full items-center justify-between gap-3 rounded-lg p-3 text-left hover:bg-white/5"
+              onClick={() => props.open({ ...result(), index: index() })}
+            >
+              <span class="min-w-0 wrap-anywhere">
+                {props.source.kind === "scan" ? scanLabel(volume.name) : volume.name}
+              </span>
+              <span class="text-sm text-accent">Read</span>
+            </button>
+          </li>
+        )}
+      </For>
+    </ul>
   );
 }

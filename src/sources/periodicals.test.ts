@@ -135,3 +135,21 @@ it("shows only the selected catalog provider’s magazines", () => {
   );
   expect(titles.map((item) => item.id)).toEqual(["subscription-second"]);
 });
+it("uses the last illustrated issue in the newest year, with the catalog cover as fallback", () => {
+  const art = "https://example.org/cover.jpg";
+  const latest = "https://example.org/latest.jpg";
+  expect(
+    periodicalBook({
+      ...series,
+      art,
+      issues: [
+        { ...issue, art, year: 2002 },
+        { ...issue, art: latest, year: 2002 },
+        { ...issue, art },
+        { ...issue, year: 2003 },
+      ],
+    }).art,
+  ).toBe(latest);
+  expect(periodicalBook({ ...series, art }).art).toBe(art);
+  expect(periodicalBook({ ...series, art, issues: "issues.json" }).art).toBe(art);
+});

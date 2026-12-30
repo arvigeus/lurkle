@@ -6,7 +6,6 @@ import ZoomIn from "@lucide/solid/icons/zoom-in";
 import ZoomOut from "@lucide/solid/icons/zoom-out";
 import ExternalLink from "@lucide/solid/icons/external-link";
 import type { Book } from "../media";
-import { archiveBookId } from "../lib/bookIds";
 import { scanLabel, loadReading, type ReadingSource, type Volume } from "../sources/reading";
 import { chapterPages } from "../sources/mangadex";
 import { readingBookmark } from "../storage";
@@ -24,6 +23,7 @@ type DocumentState = {
 export default function Reader(props: {
   book: Book;
   sources: ReadingSource[];
+  selection?: { edition: string; volumes: Volume[]; index: number };
   onClose: () => void;
 }) {
   let dialog!: HTMLDialogElement;
@@ -41,7 +41,7 @@ export default function Reader(props: {
   const page = () => doc()?.page ?? 1;
   const count = () => volume()?.count ?? 1;
   const current = () => props.sources[source() ?? 0];
-  const shelf = () => archiveBookId(props.book.id)?.shelf;
+
   const manga = () => current().kind === "manga";
   const rtl = () => doc()?.rtl ?? false;
   const [refresh, setRefresh] = createSignal(0);
@@ -76,7 +76,7 @@ export default function Reader(props: {
         const choice = sources[selected ?? 0];
         const saved = await bookmark.read(choice.kind);
         if (signal.aborted) return;
-        const result = await loadReading(choice, signal, saved?.edition);
+        const result = props.selection ?? (await loadReading(choice, signal, saved?.edition));
         if (signal.aborted) return;
         let found = -1;
         if (result.edition === saved?.edition) {
@@ -84,9 +84,9 @@ export default function Reader(props: {
           // A translation may be replaced while the chapter itself is still listed.
           if (found < 0) found = result.volumes.findIndex((v) => v.name === saved.volume);
         }
-        const volume = Math.max(0, found);
+        const volume = props.selection?.index ?? Math.max(0, found);
         const page =
-          found >= 0 && saved && Number.isSafeInteger(saved.page)
+          found === volume && saved && Number.isSafeInteger(saved.page)
             ? Math.max(1, Math.min(result.volumes[volume].count, saved.page))
             : 1;
         setDoc({
@@ -244,28 +244,12 @@ export default function Reader(props: {
             <X size={22} />
           </button>
         </header>
-        <Show when={(doc()?.volumes.length ?? 0) > 1 || (manga() && doc())}>
-          <div class="flex items-center justify-center gap-2 px-3">
-            <Show when={manga()}>
-              <span class="shrink-0 whitespace-nowrap text-sm text-muted">MangaDex</span>
-            </Show>
-            <Show when={shelf() === "periodicals"}>
-              <span class="shrink-0 text-sm text-muted">Issue</span>
-            </Show>
-            <select
-              aria-label={manga() ? "Chapter" : shelf() === "periodicals" ? "Issue" : "Volume"}
-              class="h-10 min-w-0 max-w-[94vw] truncate bg-deep px-2 text-sm"
-              onChange={(event) => move(1, Number(event.currentTarget.value))}
-            >
-              <For each={doc()?.volumes}>
-                {(v, i) => (
-                  <option value={i()} selected={doc()?.volume === i()}>
-                    {shelf() === "comics" || shelf() === "periodicals" ? scanLabel(v.name) : v.name}
-                  </option>
-                )}
-              </For>
-            </select>
-          </div>
+        <Show when={(manga() || (doc()?.volumes.length ?? 0) > 1 || props.selection) && volume()}>
+          {(v) => (
+            <p class="truncate px-3 py-2 text-center text-sm text-muted">
+              {manga() ? v().name : scanLabel(v().name)}
+            </p>
+          )}
         </Show>
         <div
           ref={viewport}

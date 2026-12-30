@@ -9,6 +9,7 @@ interface Episode {
 }
 
 export function providerSpaceOf(item: Title | Book): ProviderSpace {
+  if (item.kind === "book" && item.id.startsWith("subscription-")) return "periodicals";
   if (item.kind === "book")
     return appleAudioRef(item.id)
       ? "audiobooks"

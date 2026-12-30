@@ -297,5 +297,5 @@ its issue list.
 
 Under Books → Periodicals, the default grid combines subscription titles with
 Internet Archive. Filters → Catalog also offers Internet Archive alone, Open
-Library’s broader Periodicals subject, Subscription alone, or an individual
-magazine’s issue grid. Favorites reference the subscription by series ID.
+Library’s broader Periodicals subject, Subscription alone, or a subscribed
+catalog. Open a magazine’s Issues tab to browse its issues. Favorites reference the subscription by series ID.

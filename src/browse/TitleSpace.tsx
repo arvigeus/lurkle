@@ -111,11 +111,6 @@ export default function TitleSpace(props: RouteSectionProps) {
               value: "provider-" + source,
               label: source,
             })),
-            ...series.map((row) => ({
-              value: "series-" + row.id,
-              label: row.name,
-              group: row.source,
-            })),
           ],
           "Default",
         ),

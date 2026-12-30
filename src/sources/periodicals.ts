@@ -7,6 +7,13 @@ import type { Filters } from "./types";
 
 export type Periodical = NonNullable<ProviderList["periodicals"]>[number];
 
+export function latestArt(issues: Issue[]) {
+  let latest: Issue | undefined;
+  for (const issue of issues)
+    if (issue.art && (!latest || issue.year >= latest.year)) latest = issue;
+  return latest?.art;
+}
+
 export function periodicalBook(series: Periodical): Book {
   return {
     kind: "book",
@@ -15,7 +22,7 @@ export function periodicalBook(series: Periodical): Book {
     name: series.name,
     author: series.source,
     link: series.link,
-    art: series.art,
+    art: Array.isArray(series.issues) ? (latestArt(series.issues) ?? series.art) : series.art,
   };
 }
 

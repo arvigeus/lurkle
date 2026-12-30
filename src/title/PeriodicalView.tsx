@@ -1,12 +1,13 @@
 import { createSignal, For, Show, useContext } from "solid-js";
 import { createFetch } from "../lib/fetching";
-import { loadIssues, type Issue } from "../sources/periodicals";
+import { latestArt, loadIssues, type Issue } from "../sources/periodicals";
 import { Section } from "../ui/Status";
 import X from "@lucide/solid/icons/x";
 import { AppContext } from "../app/context";
 import type { Book } from "../media";
 import { joinInfo } from "../lib/text";
-import { Hero } from "./parts";
+import { WatchMenu } from "./WatchMenu";
+import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 
 export default function PeriodicalView(props: { book: Book }) {
   const { settings } = useContext(AppContext);
@@ -33,22 +34,12 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
   const issue = () => props.issues[index()];
   let dialog!: HTMLDialogElement;
   const [reading, setReading] = createSignal(false);
-  function picker() {
-    return (
-      <select
-        aria-label="Issue"
-        class="field min-w-0 max-w-full sm:max-w-sm"
-        onChange={(event) => setIndex(Number(event.currentTarget.value))}
-      >
-        <For each={props.issues}>
-          {(item, i) => (
-            <option value={i()} selected={issue() === item}>
-              {item.name}
-            </option>
-          )}
-        </For>
-      </select>
-    );
+  const address = useTitleAddress();
+  const showIssues = () => address.tab() !== "overview";
+  function open(i: number) {
+    setIndex(i);
+    setReading(true);
+    dialog.showModal();
   }
   return (
     <Show when={issue()}>
@@ -58,26 +49,71 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
           props.book.author,
           props.issues.length + (props.issues.length === 1 ? " issue" : " issues"),
         )}
-        extra={<div class="mt-5">{picker()}</div>}
+        backdrop={<Backdrop poster={[latestArt(props.issues), props.book.art]} />}
         actions={
-          <>
-            <Show when={issue().pdf}>
-              <button
-                class="btn btn-primary"
-                onClick={() => {
-                  setReading(true);
-                  dialog.showModal();
-                }}
-              >
-                Read
-              </button>
-            </Show>
-            <a class="btn" href={issue().url} target="_blank" rel="noopener noreferrer">
-              Original issue
-            </a>
-          </>
+          <WatchMenu
+            item={props.book}
+            ids={{}}
+            browse={{ label: "Browse issues", run: () => address.set({ tab: "issues" }) }}
+            read={issue().pdf ? () => open(index()) : undefined}
+            issue={issue()}
+          />
         }
       />
+      <Tabs
+        tabs={["overview", "issues"]}
+        labels={{ overview: "Overview", issues: "Issues" }}
+        current={showIssues() ? "issues" : "overview"}
+        onChange={(tab) => address.set({ tab })}
+      />
+      <div class={COLUMN}>
+        <Show
+          when={showIssues()}
+          fallback={
+            <a class="text-accent" href={props.book.link} target="_blank" rel="noopener noreferrer">
+              {props.book.name} on {props.book.author} ↗
+            </a>
+          }
+        >
+          <ul class="divide-y divide-line">
+            <For each={props.issues}>
+              {(item, i) => (
+                <li class="flex items-center gap-3 py-2">
+                  <Show when={item.art}>
+                    {(art) => (
+                      <img
+                        src={art()}
+                        alt=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        class="h-20 w-14 rounded object-contain"
+                      />
+                    )}
+                  </Show>
+                  <div class="min-w-0 flex-1">
+                    <Show when={item.pdf} fallback={<span>{item.name}</span>}>
+                      <button
+                        class="block w-full py-2 text-left font-semibold hover:text-accent"
+                        onClick={() => open(i())}
+                      >
+                        {item.name} <span class="text-sm text-accent">Read</span>
+                      </button>
+                    </Show>
+                    <a
+                      class="text-sm text-muted hover:text-accent"
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Original issue ↗
+                    </a>
+                  </div>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </div>
       <dialog
         ref={dialog}
         class="m-auto h-dvh max-h-none w-full max-w-none bg-deep text-fg open:flex open:flex-col"
@@ -85,7 +121,7 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
         onClose={() => setReading(false)}
       >
         <div class="flex items-center gap-2 bg-panel p-2">
-          {picker()}
+          <span class="truncate">{issue().name}</span>
           <a
             class="ml-auto shrink-0 text-sm text-accent"
             href={issue().url}

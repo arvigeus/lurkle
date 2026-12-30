@@ -18,21 +18,27 @@ type ReadingDetails = BookDetails & {
   volumes?: number;
   score?: number;
 };
-export type BookTab = "chapters" | "overview" | "author" | "editions";
+export type BookTab = "issues" | "volumes" | "chapters" | "overview" | "author" | "editions";
 export const BOOK_TAB_LABEL: Record<BookTab, string> = {
+  issues: "Issues",
+  volumes: "Volumes",
   overview: "Overview",
   chapters: "Chapters",
   author: "Author",
   editions: "Editions",
 };
 export const bookTabs = (book: Book): BookTab[] =>
-  book.id.startsWith("audiobooks-")
-    ? ["overview", "chapters"]
-    : !book.id.startsWith("OL")
-      ? ["overview"]
-      : book.authorKey
-        ? ["overview", "author", "editions"]
-        : ["overview", "editions"];
+  book.id.startsWith("periodicals-")
+    ? ["overview", "issues"]
+    : book.id.startsWith("comics-")
+      ? ["overview", "volumes"]
+      : book.id.startsWith("manga-") || book.id.startsWith("audiobooks-")
+        ? ["overview", "chapters"]
+        : !book.id.startsWith("OL")
+          ? ["overview"]
+          : book.authorKey
+            ? ["overview", "author", "editions"]
+            : ["overview", "editions"];
 
 export function BookTabContent(props: { tab: BookTab; book: Book; details: () => ReadingDetails }) {
   return (

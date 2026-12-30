@@ -27,6 +27,8 @@ type Choice = { provider: Provider; url: string } | { provider: Provider; proble
 export function WatchMenu(props: {
   item: Title | Book;
   ids: Partial<TemplateValues>;
+  issue?: { name: string; url: string };
+  browse?: { label: string; run: () => void };
   read?: () => void;
   listen?: () => void;
   selected?: Provider;
@@ -61,7 +63,7 @@ export function WatchMenu(props: {
 
   const primary = createMemo(() => {
     const item = props.item;
-    if (item.space === "series") return;
+    if (item.space === "series" || props.browse) return;
     if (audio() && props.listen) return { name: "Listen in Lurkle", run: props.listen };
     if (props.read) return { name: "Read in Lurkle", run: props.read };
     if (audio() && item.kind === "book" && item.link) {
@@ -120,6 +122,27 @@ export function WatchMenu(props: {
               : "Watch options"
         }
       >
+        <Show when={props.issue}>
+          {(issue) => (
+            <MenuItem href={issue().url} note={issue().name}>
+              Open original issue
+            </MenuItem>
+          )}
+        </Show>
+        <Show when={props.browse}>
+          {(browse) => (
+            <MenuItem note={browse().label} onClick={browse().run}>
+              Read in Lurkle
+            </MenuItem>
+          )}
+        </Show>
+        <Show when={props.browse && props.read}>
+          {(read) => (
+            <MenuItem onClick={read()}>
+              {props.issue ? "Read " + props.issue.name : "Start or resume reading"}
+            </MenuItem>
+          )}
+        </Show>
         <Show
           when={
             audio() &&
@@ -169,7 +192,7 @@ export function WatchMenu(props: {
           )}
         </For>
         <For each={links()}>{(link) => <LinkItem link={link} />}</For>
-        <Show when={!choices().length && !links().length && !scan()}>
+        <Show when={!choices().length && !links().length && !scan() && !props.browse}>
           <p class="px-3 py-2 text-sm text-muted">
             No {PROVIDER_SPACE_LABEL[space()]} providers yet. Providers are address templates that
             say where titles play.
