@@ -9,15 +9,15 @@ import a file, or follow a list someone else keeps.
 
 ## A provider
 
-| Field       | Values                                                                                          |
-| ----------- | ----------------------------------------------------------------------------------------------- |
-| `space`     | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Manga`, `Music`, `Games` |
-| `name`      | Any text, shown in the menu                                                                     |
-| `mode`      | `External link` (default), `Direct stream`, or a [game mode](#game-providers)                   |
-| `platforms` | Games only. Optional list of system names from Settings.                                        |
-| `sandbox`   | Optional boolean. Defaults to `true`. Only disable for trusted embedded players.                |
-| `embed`     | Optional boolean. Set to `true` for a movie, series or anime player page.                       |
-| `url`       | An HTTPS address template                                                                       |
+| Field       | Values                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `space`     | `Movies`, `Series`, `Anime`, `Anime movies`, `Anime series`, `Books`, `Periodicals`, `Manga`, `Music`, `Games`    |
+| `name`      | Any text, shown in the menu                                                                                       |
+| `mode`      | `External link` (default), `Direct stream`, `Catalog` (subscribed periodicals), or a [game mode](#game-providers) |
+| `platforms` | Games only. Optional list of system names from Settings.                                                          |
+| `sandbox`   | Optional boolean. Defaults to `true`. Only disable for trusted embedded players.                                  |
+| `embed`     | Optional boolean. Set to `true` for a movie, series or anime player page.                                         |
+| `url`       | An HTTPS address template                                                                                         |
 
 - **External link** opens the address in a new tab.
 - **Embedded player** loads a movie, series or anime player page inside Lurkle.
@@ -221,3 +221,81 @@ The list's server must allow other sites to read it (CORS). Files on GitHub's
 
 A provider list is a set of addresses someone else chooses. Follow only lists from
 people you trust.
+
+### Subscribed periodicals
+
+A provider list can include a `periodicals` array. Each series has a stable, unique
+lowercase ID (letters, digits, hyphens and underscores, starting with a letter or
+digit), display name, source, homepage and optional cover. List the issues in
+reading order. Each needs a name, numeric publication year and original issue
+URL. An optional direct PDF URL enables Read in browsers that support embedded
+PDFs when the publisher allows framing. All URLs must use HTTPS.
+
+```json
+{
+  "periodicals": [
+    {
+      "id": "retro",
+      "name": "Retro",
+      "source": "Example Press",
+      "link": "https://example.org/retro/",
+      "art": "https://example.org/retro/cover.jpg",
+      "issues": [
+        {
+          "name": "March 1998",
+          "year": 1998,
+          "url": "https://example.org/retro/1",
+          "pdf": "https://example.org/retro/1.pdf"
+        }
+      ]
+    }
+  ]
+}
+```
+
+To add a magazine catalog to a subscription, put a named entry in the same
+`providers` array as external links. Use one entry per publisher or collection.
+A single catalog can list many magazines, each with a separate issue file.
+
+```json
+{
+  "providers": [
+    {
+      "space": "Periodicals",
+      "name": "Example Press",
+      "mode": "Catalog",
+      "url": "periodicals/index.json"
+    },
+    {
+      "space": "Periodicals",
+      "name": "Other Press",
+      "mode": "Catalog",
+      "url": "https://example.org/press/index.json"
+    }
+  ]
+}
+```
+
+Catalog entries are resolved during subscription refresh. Their names group
+magazines in the Catalog filter and replace the source labels from the index.
+They do not appear as external links in the Read menu.
+
+Each index contains an array of magazine objects without a wrapper. Relative
+paths resolve from the file containing them. Lurkle merges the indexes in
+order and fetches repeated URLs once. Give each magazine a unique ID across
+providers, such as `press-retro`, so favorites stay associated with the right
+title. A duplicate ID or failed index refresh preserves the previous cached
+subscription. Legacy `periodicals` index strings and arrays of paths remain supported.
+
+For larger lists, `issues` can instead point to a JSON array with the same issue
+objects. Use an HTTPS URL or a relative JSON path such as
+`"issues": "periodicals/retro.json"` in the feed, or `"issues": "retro.json"` in the adjacent index.
+Optional `years` (for example `[1998, 1999]`) lets year filters match the series
+without loading the file. Each issue may include its own HTTPS `art` cover.
+Serve the JSON with CORS enabled for Lurkle. Only the selected magazine needs
+its issue list.
+
+Under Books → Periodicals, the default grid combines subscription titles with
+Internet Archive. Filters → Catalog also offers Internet Archive alone, Open
+Library’s broader Periodicals subject, Subscription alone, or an individual
+magazine’s issue grid. Favorites reference the subscription by series ID.

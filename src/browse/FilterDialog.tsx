@@ -178,6 +178,26 @@ function SelectInput(props: { field: Extract<Field, { type: "select" }>; value: 
     const value = options();
     return value instanceof Error ? [] : value;
   };
+  const groups = createMemo(() => {
+    const grouped = new Map<string | undefined, Option[]>();
+    for (const option of list()) {
+      const rows = grouped.get(option.group);
+      if (rows) rows.push(option);
+      else grouped.set(option.group, [option]);
+    }
+    return [...grouped];
+  });
+  function choices(rows: Option[]) {
+    return (
+      <For each={rows}>
+        {(option) => (
+          <option value={option.value} selected={option.value === props.value}>
+            {option.label}
+          </option>
+        )}
+      </For>
+    );
+  }
   const failure = () => {
     const value = options();
     return value instanceof Error ? value.message : "";
@@ -192,12 +212,10 @@ function SelectInput(props: { field: Extract<Field, { type: "select" }>; value: 
     >
       <select class="field" name={props.field.key}>
         <option value="">{props.field.any}</option>
-        <For each={list()}>
-          {(option) => (
-            <option value={option.value} selected={option.value === props.value}>
-              {option.label}
-            </option>
-          )}
+        <For each={groups()}>
+          {([name, rows]) =>
+            name ? <optgroup label={name}>{choices(rows)}</optgroup> : choices(rows)
+          }
         </For>
         {/* A value the address names but the list doesn't offer stays selectable. */}
         <Show when={props.value && !list().some((option) => option.value === props.value)}>

@@ -3,7 +3,7 @@
 import type { Filters } from "../sources/types";
 
 /** Parameters of a title page, which the list beneath it ignores. */
-export const TITLE_PARAMS = ["tab", "season", "episode"];
+export const TITLE_PARAMS = ["tab", "season", "episode", "issue"];
 
 /** One value of a parameter from `useSearchParams`, which may repeat a key. */
 export const param = (search: Partial<Record<string, string | string[]>>, key: string): string => {

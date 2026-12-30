@@ -65,7 +65,9 @@ const Book = v.object({
     v.string(),
     v.check(
       (id) =>
-        /^(?:OL\d+W|manga-[1-9]\d*|local-[a-f0-9-]{36})$/.test(id) ||
+        /^(?:OL\d+W|subscription-[a-z0-9][a-z0-9_-]*|manga-[1-9]\d*|local-[a-f0-9-]{36})$/.test(
+          id,
+        ) ||
         !!archiveBookId(id) ||
         !!appleAudioRef(id),
     ),
@@ -252,7 +254,10 @@ export const GameBookmarks = v.pipe(
     v.union([
       v.object({
         ...gameDetails,
-        id: v.pipe(text, v.uuid()),
+        id: v.union([
+          v.pipe(text, v.uuid()),
+          v.pipe(text, v.regex(/^(internetarcade|softwarelibrary_msdos_games):[\w-][\w.-]*$/)),
+        ]),
         system: v.literal("Web"),
         icon: optionalHttps,
         description: optionalText,
@@ -274,7 +279,37 @@ export const GameBookmarks = v.pipe(
   v.check((games) => new Set(games.map((game) => game.id)).size === games.length),
 );
 
+const label = v.pipe(text, v.trim(), v.nonEmpty());
+export const PeriodicalIssues = v.pipe(
+  v.array(
+    v.object({
+      name: label,
+      year: positiveInteger,
+      url: httpsUrl,
+      pdf: optionalHttps,
+      art: optionalHttps,
+    }),
+  ),
+  v.nonEmpty(),
+);
+const issueFile = v.pipe(text, v.regex(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.json$/));
+export const CatalogFile = v.union([issueFile, httpsUrl]);
+const Periodical = v.object({
+  id: v.pipe(text, v.regex(/^[a-z0-9][a-z0-9_-]*$/)),
+  name: label,
+  source: label,
+  art: optionalHttps,
+  link: httpsUrl,
+  years: v.optional(v.array(positiveInteger)),
+  issues: v.union([PeriodicalIssues, CatalogFile]),
+});
+
+export const PeriodicalIndex = v.pipe(
+  v.array(Periodical),
+  v.check((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
+);
 export const librarySections = {
+  periodicals: v.optional(PeriodicalIndex),
   favorites: v.optional(v.array(Favorite)),
   links: v.optional(v.array(TitleLink)),
   games: v.optional(GameBookmarks),

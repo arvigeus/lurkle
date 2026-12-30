@@ -14,6 +14,7 @@ export const PROVIDER_SPACES = [
   "manga",
   "audiobooks",
   "comics",
+  "periodicals",
   "music",
   "games",
 ] as const;
@@ -28,6 +29,7 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
   manga: "Manga",
   audiobooks: "Audiobooks",
   comics: "Comics",
+  periodicals: "Periodicals",
   music: "Music",
   games: "Games",
 };
@@ -35,7 +37,13 @@ export const PROVIDER_SPACE_LABEL: Record<ProviderSpace, string> = {
 export const PROVIDER_MODES = ["link", "stream", "embed", "rom", "romm", "rommLocal"] as const;
 export type ProviderMode = (typeof PROVIDER_MODES)[number];
 function isReadingSpace(space: ProviderSpace) {
-  return space === "books" || space === "manga" || space === "comics" || space === "audiobooks";
+  return (
+    space === "books" ||
+    space === "manga" ||
+    space === "comics" ||
+    space === "periodicals" ||
+    space === "audiobooks"
+  );
 }
 export const canEmbed = (space: ProviderSpace) =>
   !isReadingSpace(space) && space !== "music" && space !== "games";
@@ -257,7 +265,7 @@ export function bookSearchUrl(provider: Provider, query: string) {
 
 export function bookSearchProviders(
   providers: Provider[],
-  space: "books" | "manga" | "audiobooks" | "comics" = "books",
+  space: "books" | "manga" | "audiobooks" | "comics" | "periodicals" = "books",
 ) {
   const available = providers.filter(
     (p) =>

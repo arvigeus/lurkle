@@ -76,7 +76,7 @@ function book(x: Doc, language?: string): Book {
 /** Open Library's search syntax for the query and filters; `archive` keeps public scans only. */
 export function bookQuery(query: string, f: Filters, archive: boolean, field = ""): string {
   const text = query.trim();
-  const scoped = text && ["title", "subject", "isbn"].includes(field);
+  const scoped = text && ["title", "subject", "isbn", "author"].includes(field);
   const terms = [
     scoped ? field + ':"' + text.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"' : text,
   ];

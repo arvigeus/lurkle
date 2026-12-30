@@ -1,5 +1,5 @@
 import { expect, it, vi, afterEach } from "vite-plus/test";
-import { readingSources, scanVolumes, textPages, loadReading } from "./reading";
+import { scanLabel, readingSources, scanVolumes, textPages, loadReading } from "./reading";
 import type { Book } from "../media";
 const book: Book = { kind: "book", space: "books", id: "OL42W", name: "Test" };
 afterEach(() => vi.unstubAllGlobals());
@@ -66,4 +66,15 @@ it("paginates long paragraphs and normalizes line endings", () => {
   expect(pages[0]).toBe("First line second line.");
   expect(pages.slice(1).join("")).toBe("x".repeat(4000));
   expect(pages.every((p) => p.length <= 1800)).toBe(true);
+});
+
+it("formats issue names without losing distinctive folder names", () => {
+  expect(scanLabel("AmigaComputing/AmigaComputing001-Jun88")).toBe("Amiga Computing 001 – Jun 88");
+  expect(scanLabel("1992/Issue_03")).toBe("1992 · Issue 03");
+  expect(scanLabel("OMNI 1980-01")).toBe("OMNI 1980-01");
+});
+it("cleans comic scan names while preserving volume notation", () => {
+  expect(scanLabel("01_Asterix_the_Gaul")).toBe("01 Asterix the Gaul");
+  expect(scanLabel("Berserk v01 (2003)")).toBe("Berserk v01 (2003)");
+  expect(scanLabel("Invincible, Vol. 1")).toBe("Invincible, Vol. 1");
 });

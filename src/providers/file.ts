@@ -1,6 +1,6 @@
 // Hosted lists and backups use the same human-readable provider entries.
 import * as v from "valibot";
-import { Concert, librarySections } from "../schemas";
+import { CatalogFile, Concert, librarySections, PeriodicalIndex } from "../schemas";
 import { ServiceError } from "../lib/http";
 import {
   validProvider,
@@ -47,8 +47,17 @@ export const ProviderEntry = v.pipe(
 
 export const backupHeader = { format: "lurkle.backup", version: 2 } as const;
 
+// Catalog providers supply a subscription index, not a title URL template.
+const CatalogProvider = v.object({
+  space: v.literal(PROVIDER_SPACE_LABEL.periodicals),
+  mode: v.literal("Catalog"),
+  name: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+  url: CatalogFile,
+});
+
 const sections = {
   ...librarySections,
+  periodicals: v.optional(v.union([PeriodicalIndex, v.array(CatalogFile), CatalogFile])),
   concerts: v.optional(v.array(Concert)),
   providers: v.optional(v.array(v.unknown()), []),
 };
@@ -83,22 +92,50 @@ export function readList(text: string) {
     throw new ServiceError("This isn’t a Lurkle provider file of a known version.");
   const {
     providers: rows,
+    periodicals,
     games,
     links,
     favorites = [],
     concerts = [],
   } = Array.isArray(file.output) ? { providers: file.output } : file.output;
-  if (!rows.length && !games?.length && !links?.length && !favorites.length && !concerts.length)
+  if (
+    !periodicals?.length &&
+    !rows.length &&
+    !games?.length &&
+    !links?.length &&
+    !favorites.length &&
+    !concerts.length
+  )
     throw new ServiceError("The file has no providers or library entries.");
-  const providers = rows.map((row, index) => {
+  const providers: Provider[] = [];
+  const catalogs: { name?: string; url: string }[] = [];
+  for (const [index, row] of rows.entries()) {
+    const catalog = v.safeParse(CatalogProvider, row);
+    if (catalog.success) {
+      catalogs.push(catalog.output);
+      continue;
+    }
     const entry = v.safeParse(ProviderEntry, row);
     if (!entry.success)
       throw new ServiceError(
-        `Provider ${index + 1} needs a known space and mode, a name and an HTTPS URL template.`,
+        `Provider ${index + 1} needs a known space and mode, a name and a valid URL.`,
       );
-    return entry.output;
-  });
-  return { providers, games, links, favorites: [...favorites, ...concerts] };
+    providers.push(entry.output);
+  }
+  // Older subscriptions used bare index paths under periodicals.
+  for (const value of typeof periodicals === "string" ? [periodicals] : (periodicals ?? []))
+    if (typeof value === "string") catalogs.push({ url: value });
+  return {
+    providers,
+    games,
+    links,
+    favorites: [...favorites, ...concerts],
+    periodicals:
+      Array.isArray(periodicals) && periodicals.every((row) => typeof row !== "string")
+        ? periodicals
+        : undefined,
+    catalogs,
+  };
 }
 
 export function providerEntry(p: Provider) {

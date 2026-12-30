@@ -86,8 +86,11 @@ export function tmdbListPath(space: "movies" | "series", query: string, page: nu
   if (genre) params.set("with_genres", String(genre));
   if (f.country) params.set("with_origin_country", f.country.toUpperCase());
   if (f.language) params.set("with_original_language", f.language);
-  if (f.minRuntime) params.set("with_runtime.gte", f.minRuntime);
-  if (f.maxRuntime) params.set("with_runtime.lte", f.maxRuntime);
+  const shorts = space === "movies" && f.shorts === "1";
+  const min = f.minRuntime || (shorts ? "1" : "");
+  const max = shorts ? String(Math.min(Number(f.maxRuntime || 40), 40)) : f.maxRuntime;
+  if (min) params.set("with_runtime.gte", min);
+  if (max) params.set("with_runtime.lte", max);
   if (f.service && f.region) {
     params.set("watch_region", f.region);
     params.set("with_watch_providers", f.service);

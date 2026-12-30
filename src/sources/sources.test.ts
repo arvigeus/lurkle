@@ -293,3 +293,14 @@ it("formats partial staff dates and omits missing profile fields", () => {
     { label: "Years active", value: "1980–2009" },
   ]);
 });
+
+it("combines short films with Documentary and narrower runtime limits", () => {
+  const filters = { shorts: "1", genre: "Documentary" };
+  const path = tmdbListPath("movies", "", 1, filters);
+  expect(path).toContain("with_genres=99");
+  expect(path).toContain("with_runtime.gte=1");
+  expect(path).toContain("with_runtime.lte=40");
+  expect(tmdbListPath("movies", "", 1, { ...filters, maxRuntime: "20" })).toContain(
+    "with_runtime.lte=20",
+  );
+});

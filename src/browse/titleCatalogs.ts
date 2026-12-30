@@ -70,6 +70,7 @@ export function titleFields(
   const archive: Field = { type: "toggle", key: "archive", label: "Internet Archive only" };
   switch (catalog) {
     case "audiobooks":
+    case "periodicals":
     case "comics":
       return [
         ...yearFields(1),
@@ -152,6 +153,8 @@ export function titleFields(
           { type: "number", key: "minRuntime", label: "Min minutes", min: 1 },
           { type: "number", key: "maxRuntime", label: "Max minutes", min: 1 },
         );
+      if (!searching && film === "movies")
+        fields.push({ type: "toggle", key: "shorts", label: "Short films (1–40 min)" });
       return fields;
     }
   }
@@ -181,6 +184,21 @@ export async function browseTitles(
       region,
       s.searchBy,
     );
+  if (space === "books" && s.shelf === "periodicals") {
+    const source = filters.periodicalSource;
+    if (source === "openlibrary") {
+      const sort = filters.sort === "newest" ? "new" : filters.sort === "oldest" ? "old" : "";
+      return (await import("../sources/openlibrary")).browseBooks(
+        query,
+        page,
+        { ...filters, subject: "Periodicals", sort },
+        false,
+        signal,
+        s.searchBy === "creator" ? "author" : s.searchBy,
+      );
+    }
+    if (source && source !== "archive") return { items: [] };
+  }
   if (space === "books" && s.shelf)
     return (await import("../sources/archiveBooks")).browseArchiveBooks(
       s.shelf,

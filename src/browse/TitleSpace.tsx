@@ -21,9 +21,16 @@ import { asFilters, listSearch, param, rememberedSearch, sameJson } from "./addr
 import { CountryPicker } from "./CountryPicker";
 import { createFeed } from "./feed";
 import { FeedFooter } from "./FeedFooter";
-import { cleanFilters } from "./fields";
+import {
+  loadIssues,
+  matchingIssues,
+  periodicalBook,
+  subscribedBooks,
+  type Periodical,
+} from "../sources/periodicals";
+import { cleanFilters, select } from "./fields";
 import { loadBooks, localBooks as savedBooks } from "./localLibrary";
-import { TitleGrid } from "./TitleCard";
+import { GRID, TitleCard, TitleGrid } from "./TitleCard";
 import type { Keys } from "../settings/services";
 import { browseTitles, searchModes, titleFields, type TitleSelection } from "./titleCatalogs";
 import { Toolbar } from "./Toolbar";
@@ -41,6 +48,7 @@ const OTHER_CATALOGS: Record<TitleSpace, { value: string; label: string }[]> = {
     { value: "audiobooks", label: "Audiobooks" },
     { value: "comics", label: "Comics" },
     { value: "manga", label: "Manga" },
+    { value: "periodicals", label: "Periodicals" },
   ],
 };
 
@@ -87,9 +95,34 @@ export default function TitleSpace(props: RouteSectionProps) {
   );
   const modes = createMemo(() => (favorites() ? [] : searchModes(base(), app.settings.keys())));
   const mode = () => modes().find(([key]) => key === param(search, "by")) ?? modes()[0];
-  const fields = createMemo(() =>
-    titleFields(base(), app.settings.keys(), app.settings.settings().region),
-  );
+  const fields = createMemo(() => {
+    const result = titleFields(base(), app.settings.keys(), app.settings.settings().region);
+    if (base().shelf === "periodicals") {
+      const series = app.settings.providerList()?.periodicals ?? [];
+      result.unshift(
+        select(
+          "periodicalSource",
+          "Catalog",
+          [
+            { value: "archive", label: "Internet Archive" },
+            { value: "openlibrary", label: "Open Library" },
+            ...(series.length ? [{ value: "subscription", label: "Subscription" }] : []),
+            ...[...new Set(series.map((row) => row.source))].map((source) => ({
+              value: "provider-" + source,
+              label: source,
+            })),
+            ...series.map((row) => ({
+              value: "series-" + row.id,
+              label: row.name,
+              group: row.source,
+            })),
+          ],
+          "Default",
+        ),
+      );
+    }
+    return result;
+  });
   const filters = createMemo(
     () =>
       cleanFilters(
@@ -319,7 +352,7 @@ interface TitleRequest {
 /** One list for one request; a new request mounts a new feed and cancels this one. */
 function TitleFeed(props: { request: TitleRequest; search: string; noun: string }) {
   const { selection, keys, region } = props.request;
-  const { notify } = useContext(AppContext);
+  const { notify, settings } = useContext(AppContext);
   if (selection.searchBy === "author")
     return <AuthorFeed selection={selection} search={props.search} />;
   if (selection.searchBy === "staff" || selection.searchBy === "characters")
@@ -333,6 +366,19 @@ function TitleFeed(props: { request: TitleRequest; search: string; noun: string 
     );
   if (selection.searchBy === "people")
     return <PeopleFeed query={selection.query} token={keys.tmdb} search={props.search} />;
+  if (
+    selection.shelf === "periodicals" &&
+    selection.filters.periodicalSource?.startsWith("series-")
+  ) {
+    const list = settings.providerList();
+    const series = list?.periodicals?.find(
+      (row) => "series-" + row.id === selection.filters.periodicalSource,
+    );
+    if (list && series)
+      return (
+        <IssueGrid series={series} feedUrl={list.url} selection={selection} search={props.search} />
+      );
+  }
   const feed = createFeed(
     (cursor, signal) => browseTitles(selection, Number(cursor ?? 1), keys, region, signal, notify),
     { key: itemKey },
@@ -344,6 +390,13 @@ function TitleFeed(props: { request: TitleRequest; search: string; noun: string 
     (!selection.searchBy || selection.searchBy === "title") &&
     !Object.keys(selection.filters).length;
   const items = createMemo(() => {
+    if (selection.shelf === "periodicals") {
+      const series = settings.providerList()?.periodicals ?? [];
+      return [
+        ...subscribedBooks(series, selection.query, selection.searchBy, selection.filters),
+        ...feed.items(),
+      ];
+    }
     if (!includeLocal) return feed.items();
     const term = selection.query.trim().toLowerCase();
     const local = savedBooks().filter((book) => {
@@ -387,6 +440,55 @@ function FavoriteTitles(props: { space: TitleSpace; query: string; search: strin
           {props.query ? "No favorites match this search." : "Favorites you star appear here."}
         </p>
       </Show>
+    </>
+  );
+}
+
+function IssueGrid(props: {
+  series: Periodical;
+  feedUrl: string;
+  selection: TitleSelection;
+  search: string;
+}) {
+  const { series, selection } = props;
+  const feed = createFeed(
+    async (_, signal) => {
+      const issues = await loadIssues(series, props.feedUrl, signal);
+      return {
+        items: matchingIssues(
+          series,
+          issues,
+          selection.query,
+          selection.searchBy,
+          selection.filters,
+        ),
+      };
+    },
+    { key: (row) => String(row.index) },
+  );
+  function search(index: number) {
+    const params = new URLSearchParams(props.search);
+    params.set("issue", String(index + 1));
+    return "?" + params;
+  }
+  return (
+    <>
+      <div class={GRID}>
+        <For each={feed.items()}>
+          {(row) => (
+            <TitleCard
+              item={{
+                ...periodicalBook(series),
+                name: row.issue.name,
+                art: row.issue.art ?? series.art,
+              }}
+              subtitle={series.name}
+              search={search(row.index)}
+            />
+          )}
+        </For>
+      </div>
+      <FeedFooter feed={feed} loading="Loading issues…" empty="No matching issues." />
     </>
   );
 }

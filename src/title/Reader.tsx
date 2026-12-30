@@ -6,7 +6,8 @@ import ZoomIn from "@lucide/solid/icons/zoom-in";
 import ZoomOut from "@lucide/solid/icons/zoom-out";
 import ExternalLink from "@lucide/solid/icons/external-link";
 import type { Book } from "../media";
-import { loadReading, type ReadingSource, type Volume } from "../sources/reading";
+import { archiveBookId } from "../lib/bookIds";
+import { scanLabel, loadReading, type ReadingSource, type Volume } from "../sources/reading";
 import { chapterPages } from "../sources/mangadex";
 import { readingBookmark } from "../storage";
 import { Pending, Problem } from "../ui/Status";
@@ -40,6 +41,7 @@ export default function Reader(props: {
   const page = () => doc()?.page ?? 1;
   const count = () => volume()?.count ?? 1;
   const current = () => props.sources[source() ?? 0];
+  const shelf = () => archiveBookId(props.book.id)?.shelf;
   const manga = () => current().kind === "manga";
   const rtl = () => doc()?.rtl ?? false;
   const [refresh, setRefresh] = createSignal(0);
@@ -247,15 +249,18 @@ export default function Reader(props: {
             <Show when={manga()}>
               <span class="shrink-0 whitespace-nowrap text-sm text-muted">MangaDex</span>
             </Show>
+            <Show when={shelf() === "periodicals"}>
+              <span class="shrink-0 text-sm text-muted">Issue</span>
+            </Show>
             <select
-              aria-label={manga() ? "Chapter" : "Volume"}
+              aria-label={manga() ? "Chapter" : shelf() === "periodicals" ? "Issue" : "Volume"}
               class="h-10 min-w-0 max-w-[94vw] truncate bg-deep px-2 text-sm"
               onChange={(event) => move(1, Number(event.currentTarget.value))}
             >
               <For each={doc()?.volumes}>
                 {(v, i) => (
                   <option value={i()} selected={doc()?.volume === i()}>
-                    {v.name}
+                    {shelf() === "comics" || shelf() === "periodicals" ? scanLabel(v.name) : v.name}
                   </option>
                 )}
               </For>

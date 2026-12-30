@@ -27,12 +27,14 @@ import { WatchMenu } from "./WatchMenu";
 import type { LocalBook } from "../browse/localLibrary";
 
 const Reader = lazy(() => import("./Reader"));
+const PeriodicalView = lazy(() => import("./PeriodicalView"));
 const LocalBookView = lazy(() => import("./LocalBookView"));
 function isLocalBook(book: Book): book is LocalBook {
   return book.id.startsWith("local-") && "filename" in book;
 }
 
 export default function BookView(props: { book: Book }) {
+  if (props.book.id.startsWith("subscription-")) return <PeriodicalView book={props.book} />;
   if (isLocalBook(props.book)) return <LocalBookView book={props.book} />;
   const address = useTitleAddress();
   const app = useContext(AppContext);

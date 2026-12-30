@@ -601,6 +601,7 @@ function ProviderListEditor(props: {
     return [
       count(list.providers.length, "provider"),
       count(list.games?.length ?? 0, "game"),
+      count(list.periodicals?.length ?? 0, "periodical"),
       count(list.links?.length ?? 0, "title link"),
       count(concerts, "concert"),
       count(favorites.length - concerts, "favorite"),

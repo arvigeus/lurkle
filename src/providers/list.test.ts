@@ -7,7 +7,7 @@ import { ProviderList } from "../schemas";
 import type { Concert, Title } from "../media";
 import { encodeBackup } from "../settings/backup";
 import { readList } from "./file";
-import { refreshProviderList } from "./list";
+import { loadProviderList, refreshProviderList } from "./list";
 
 const concert: Concert = {
   kind: "concert",
@@ -111,4 +111,138 @@ it("keeps the last complete library if a refresh fails validation", async () => 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("resolves the subscription index and defers issue files until a series opens", async () => {
+  const url = "https://example.org/lists/feed.json";
+  const series = {
+    id: "retro",
+    name: "Retro",
+    source: "Press",
+    link: "https://example.org",
+    issues: "retro.json",
+  };
+  const indexed = { ...feed, periodicals: "periodicals/index.json" };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(indexed))
+    .mockResolvedValueOnce(Response.json([series]))
+    .mockResolvedValueOnce(Response.json(indexed))
+    .mockResolvedValueOnce(Response.json([series, series]))
+    .mockResolvedValueOnce(Response.json(indexed))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  try {
+    const cached = await loadProviderList(url);
+    expect(fetcher.mock.calls.map(([address]) => address)).toEqual([
+      url,
+      "https://example.org/lists/periodicals/index.json",
+    ]);
+    expect(v.parse(ProviderList, cached).periodicals).toEqual([
+      { ...series, issues: "https://example.org/lists/periodicals/retro.json" },
+    ]);
+    for (let i = 0; i < 2; i++) {
+      const refreshed = await refreshProviderList(cached);
+      expect(refreshed).toMatchObject({
+        ...cached,
+        checked: expect.any(Number),
+        error: expect.any(String),
+      });
+    }
+  } finally {
+    fetcher.mockRestore();
+  }
+});
+it("rejects unsafe index locations", () => {
+  for (const periodicals of [
+    "http://example.org/index.json",
+    "//example.org/data.json",
+    "../index.json",
+    "javascript:void(0)",
+  ])
+    expect(() => readList(JSON.stringify({ ...feed, periodicals }))).toThrow();
+});
+
+it("merges provider indexes in order, resolves each base and preserves the cache on conflicting IDs", async () => {
+  const url = "https://example.org/s/feed.json";
+  const remote = "https://other.example/catalog/index.json";
+  const feed = { periodicals: ["press/index.json", remote, "press/index.json"] };
+  const first = { id: "press-one", name: "One", source: "Press", link: url, issues: "issues.json" };
+  const second = { ...first, id: "other-two", name: "Two", source: "Other" };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(feed))
+    .mockResolvedValueOnce(Response.json([first]))
+    .mockResolvedValueOnce(Response.json([second]))
+    .mockResolvedValueOnce(Response.json(feed))
+    .mockResolvedValueOnce(Response.json([first]))
+    .mockResolvedValueOnce(Response.json([{ ...second, id: first.id }]));
+  try {
+    const cached = await loadProviderList(url);
+    expect(fetcher.mock.calls.map(([address]) => address)).toEqual([
+      url,
+      "https://example.org/s/press/index.json",
+      remote,
+    ]);
+    expect(cached.periodicals).toEqual([
+      { ...first, issues: "https://example.org/s/press/issues.json" },
+      { ...second, issues: "https://other.example/catalog/issues.json" },
+    ]);
+    const refreshed = await refreshProviderList(cached);
+    expect(refreshed.periodicals).toEqual(cached.periodicals);
+    expect(refreshed.error).toContain(first.id);
+  } finally {
+    fetcher.mockRestore();
+  }
+});
+
+it("rejects an unsafe path anywhere in an index array", () => {
+  expect(() =>
+    readList(JSON.stringify({ periodicals: ["valid.json", "../invalid.json"] })),
+  ).toThrow();
+});
+
+it("groups magazines under named catalog providers alongside external links", async () => {
+  const source = {
+    space: "Periodicals",
+    mode: "Catalog",
+    name: "Example Press",
+    url: "press/index.json",
+  };
+  const other = { ...source, name: "Other Press", url: "https://other.example/index.json" };
+  const link = { space: "Books", name: "Search", url: "https://example.org/?q={title}" };
+  const magazine = {
+    name: "Retro",
+    source: "Archive",
+    link: "https://example.org/",
+    issues: "issues.json",
+  };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ providers: [link, source, other] }))
+    .mockResolvedValueOnce(
+      Response.json([
+        { ...magazine, id: "one" },
+        { ...magazine, id: "two", name: "Reviews" },
+      ]),
+    )
+    .mockResolvedValueOnce(Response.json([{ ...magazine, id: "three" }]));
+  try {
+    const cached = await loadProviderList("https://example.org/s/feed.json");
+    expect(cached.providers.map((p) => p.name)).toEqual(["Search"]);
+    expect(cached.periodicals?.map((p) => [p.source, p.name])).toEqual([
+      ["Example Press", "Retro"],
+      ["Example Press", "Reviews"],
+      ["Other Press", "Retro"],
+    ]);
+    expect(cached.periodicals?.[0].issues).toBe("https://example.org/s/press/issues.json");
+    expect(cached.periodicals?.[2].issues).toBe("https://other.example/issues.json");
+  } finally {
+    fetcher.mockRestore();
+  }
+  for (const invalid of [
+    { ...source, url: "../index.json" },
+    { ...source, space: "Games" },
+    { ...source, name: " " },
+  ])
+    expect(() => readList(JSON.stringify({ providers: [invalid] }))).toThrow();
 });

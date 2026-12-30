@@ -3,6 +3,7 @@
 import type { Filters } from "../sources/types";
 
 export interface Option {
+  group?: string;
   value: string;
   label: string;
 }

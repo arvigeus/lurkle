@@ -21,12 +21,14 @@ export function bestIsbn(values: string[] = []) {
   return short;
 }
 
-export type ArchiveShelf = "audiobooks" | "comics";
+export type ArchiveShelf = "audiobooks" | "comics" | "periodicals";
 export function archiveShelf(value?: string): ArchiveShelf | undefined {
-  return value === "audiobooks" || value === "comics" ? value : undefined;
+  return value === "audiobooks" || value === "comics" || value === "periodicals"
+    ? value
+    : undefined;
 }
 export function archiveBookId(id: string) {
-  const match = /^(audiobooks|comics)-([\w-][\w.-]*)$/.exec(id);
+  const match = /^(audiobooks|comics|periodicals)-([\w-][\w.-]*)$/.exec(id);
   const shelf = archiveShelf(match?.[1]);
   return match && shelf ? { shelf, identifier: match[2] } : undefined;
 }

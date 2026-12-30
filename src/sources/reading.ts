@@ -17,7 +17,8 @@ export function readingSources(book: Book, extra?: string): ReadingSource[] {
   if (/^manga-[1-9]\d*$/.test(book.id))
     return [{ kind: "manga", id: book.id.slice(6), title: book.name, alternate: book.romaji }];
   const ref = archiveBookId(book.id);
-  if (ref?.shelf === "comics") return [{ kind: "scan", id: ref.identifier }];
+  if (ref?.shelf === "comics" || ref?.shelf === "periodicals")
+    return [{ kind: "scan", id: ref.identifier }];
   if (!/^OL\d+W$/.test(book.id)) return [];
   const sources: ReadingSource[] = [];
   const scan = /^https:\/\/archive\.org\/(?:embed|details)\/([\w.-]+)$/.exec(
@@ -37,6 +38,25 @@ interface Metadata {
 }
 const positive = (value: unknown) =>
   Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+// Keep the original scan name for bookmarks and Archive page requests.
+export function scanLabel(name: string) {
+  return (
+    name
+      .split("/")
+      .map((part) =>
+        part
+          .replaceAll("_", " ")
+          .replace(/([a-z])([A-Z])/g, "$1 $2")
+          .replace(/([a-z]{2})(\d)/g, "$1 $2")
+          .replace(/(\d)-(?=[A-Za-z])/g, "$1 – ")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
+      .filter((part, i, parts) => part && !parts[i + 1]?.startsWith(part + " "))
+      .join(" · ") || name
+  );
+}
+
 export function scanVolumes(id: string, data: Metadata): Volume[] {
   const restricted = data.metadata?.["access-restricted-item"];
   if (!data.metadata || restricted === true || restricted === "true") return [];

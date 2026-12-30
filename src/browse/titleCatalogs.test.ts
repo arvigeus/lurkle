@@ -137,3 +137,21 @@ it("offers the Archive switch for books and audiobooks, and switches audiobook s
   expect(fetcher.mock.calls[1][0]).toContain("librivoxaudio");
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it("uses the Magazine Rack directly for periodicals", async () => {
+  const selection = {
+    ...base,
+    space: "books",
+    shelf: "periodicals",
+    query: "Science",
+    searchBy: "title",
+  } as const;
+  expect(titleFields(selection, {}, "US").some((field) => field.key === "archive")).toBe(false);
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ response: { docs: [], numFound: 0 } }));
+  await browseTitles({ ...selection, filters: {} }, 1, {}, "US", signal, vi.fn());
+  const params = new URL(fetcher.mock.calls[0][0] as string).searchParams;
+  expect(params.get("q")).toContain("collection:magazine_rack");
+  expect(params.get("q")).toContain('title:"Science"');
+});

@@ -7,6 +7,7 @@ import { PAGE_SIZE, type Page, type Filters } from "./types";
 const api = "https://archive.org";
 const collections = {
   audiobooks: "collection:librivoxaudio AND mediatype:audio",
+  periodicals: "collection:magazine_rack AND mediatype:texts",
   comics: "collection:comics AND mediatype:texts",
 };
 interface Doc {

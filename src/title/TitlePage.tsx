@@ -1,6 +1,7 @@
 // A movie, series or book, over the list it was opened from.
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
 import { createEffect, createMemo, lazy, onSettled, Show, untrack, useContext } from "solid-js";
+import { periodicalBook } from "../sources/periodicals";
 import { TitleFrame } from "./TitleFrame";
 import { AppContext } from "../app/context";
 import { listSearch } from "../browse/address";
@@ -37,6 +38,14 @@ export default function TitlePage() {
     const item = seed();
     const where = space();
     const id = slug();
+    if (where === "books" && id.startsWith("subscription-")) {
+      const series = app.settings
+        .providerList()
+        ?.periodicals?.find((row) => "subscription-" + row.id === id);
+      return series
+        ? { kind: "found", item: periodicalBook(series) }
+        : { kind: "missing", message: "This periodical is no longer in your subscription." };
+    }
     // A favorite or history entry cannot tell us whether the local file still exists.
     if (item && !(where === "books" && id.startsWith("local-"))) return { kind: "found", item };
     const language =
