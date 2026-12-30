@@ -5,9 +5,10 @@ import { validRecording } from "./lib/recording";
 import { recordingKey } from "./media";
 import * as v from "valibot";
 import { archiveBookId, archiveId, bestIsbn, gutenbergId, standardEbooksId } from "./lib/bookIds";
+import { appleAudioRef } from "./sources/appleAudiobooks";
 import { secure, webLink } from "./lib/url";
 import { validProvider, PROVIDER_SPACES, PROVIDER_MODES } from "./providers/provider";
-import { layers } from "./playback/layers";
+import { layers, synthesizedCount } from "./playback/layers";
 import { SERVICES } from "./settings/services";
 import { SPACES } from "./spaces";
 
@@ -63,7 +64,10 @@ const Book = v.object({
   id: v.pipe(
     v.string(),
     v.check(
-      (id) => /^(?:OL\d+W|manga-[1-9]\d*|local-[a-f0-9-]{36})$/.test(id) || !!archiveBookId(id),
+      (id) =>
+        /^(?:OL\d+W|manga-[1-9]\d*|local-[a-f0-9-]{36})$/.test(id) ||
+        !!archiveBookId(id) ||
+        !!appleAudioRef(id),
     ),
   ),
   name: text,
@@ -134,18 +138,32 @@ const Episode = v.object({
   art: optionalText,
   url: httpsUrl,
 });
+const recordingFields = {
+  source: v.picklist(["commons", "freesound"]),
+  id: positiveInteger,
+  name: text,
+  artist: text,
+  license: text,
+  url: httpsUrl,
+  duration: v.number(),
+} as const;
+export const Recording = v.pipe(v.object(recordingFields), v.check(validRecording));
 const OnlineLayer = v.pipe(
-  v.object({
-    source: v.picklist(["commons", "freesound"]),
-    id: positiveInteger,
-    name: text,
-    artist: text,
-    license: text,
-    url: httpsUrl,
-    duration: v.number(),
-    level: v.pipe(positiveInteger, v.maxValue(100)),
-  }),
+  v.object({ ...recordingFields, level: v.pipe(positiveInteger, v.maxValue(100)) }),
   v.check((clip) => validRecording(clip)),
+);
+export const AmbientPins = v.pipe(
+  v.array(
+    v.union([
+      v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(synthesizedCount - 1)),
+      Recording,
+    ]),
+  ),
+  v.check(
+    (pins) =>
+      new Set(pins.map((pin) => (typeof pin === "number" ? String(pin) : recordingKey(pin))))
+        .size === pins.length,
+  ),
 );
 const Mix = v.pipe(
   v.object({
@@ -219,6 +237,7 @@ export const Settings = v.object({
   videoVisible: v.boolean(),
   shuffle: v.optional(v.boolean(), false),
   repeat: v.optional(v.boolean(), false),
+  ambientPins: v.optional(AmbientPins),
 });
 
 /** The last address of each space, such as "?genre=Drama", for its link in the header. */

@@ -1,11 +1,6 @@
+import { chartRows, type ChartEntry } from "../src/lib/appleChart";
 import { errorResponse, privateJson, sharedJson } from "./respond";
 
-interface ChartEntry {
-  id: { attributes: { "im:id": string }; label: string };
-  "im:name": { label: string };
-  "im:artist"?: { label: string };
-  "im:image"?: { label: string }[];
-}
 export async function handlePodcasts(request: Request) {
   const params = new URL(request.url).searchParams;
   const country = params.get("country")?.toUpperCase() ?? "US";
@@ -32,14 +27,7 @@ export async function handlePodcasts(request: Request) {
         response.status === 429 ? 429 : 502,
       );
     const data = await response.json<{ feed?: { entry: ChartEntry[] }; results?: unknown[] }>();
-    const rows =
-      data.feed?.entry?.map((entry) => ({
-        id: entry.id.attributes["im:id"],
-        url: entry.id.label,
-        name: entry["im:name"].label,
-        artistName: entry["im:artist"]?.label,
-        artworkUrl100: entry["im:image"]?.at(-1)?.label,
-      })) ?? data.results;
+    const rows = data.feed ? chartRows(data.feed.entry) : data.results;
     if (!Array.isArray(rows)) throw new Error("Missing results");
     return term && !id ? privateJson(rows) : sharedJson(rows, 900);
   } catch (error) {

@@ -1,4 +1,5 @@
 import { archiveBookId } from "../lib/bookIds";
+import { appleAudioRef } from "../sources/appleAudiobooks";
 import type { Title, Book } from "../media";
 import type { Provider, ProviderSpace, TemplateValues } from "./provider";
 
@@ -9,7 +10,11 @@ interface Episode {
 
 export function providerSpaceOf(item: Title | Book): ProviderSpace {
   if (item.kind === "book")
-    return item.id.startsWith("manga-") ? "manga" : (archiveBookId(item.id)?.shelf ?? "books");
+    return appleAudioRef(item.id)
+      ? "audiobooks"
+      : item.id.startsWith("manga-")
+        ? "manga"
+        : (archiveBookId(item.id)?.shelf ?? "books");
   return item.ref.source === "anime"
     ? item.space === "movies"
       ? "animeMovies"

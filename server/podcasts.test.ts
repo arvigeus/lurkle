@@ -17,6 +17,7 @@ it("maps regional chart entries and keeps search requests private", async () => 
         ? {
             feed: {
               entry: [
+                {},
                 {
                   id: { attributes: { "im:id": "123" }, label: "https://example.com" },
                   "im:name": { label: "Science" },

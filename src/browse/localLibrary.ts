@@ -32,14 +32,19 @@ export async function inspectBook(file: File) {
 // String keys hold the original files. Array keys keep the lightweight catalog separate.
 let loading: Promise<LocalBook[]> | undefined;
 export function loadBooks() {
-  loading ??= loadIndex().finally(() => { loading = undefined; });
+  loading ??= loadIndex().finally(() => {
+    loading = undefined;
+  });
   return loading;
 }
 
 async function loadIndex() {
   const allKeys: IDBValidKey[] = await keys(shelf);
   const names = allKeys.filter((key): key is string => typeof key === "string");
-  const entries = await getMany<LocalBook>(names.map((name) => [name]), shelf);
+  const entries = await getMany<LocalBook>(
+    names.map((name) => [name]),
+    shelf,
+  );
   const books: LocalBook[] = [];
   for (const [index, filename] of names.entries()) {
     let book = entries[index];
@@ -61,8 +66,17 @@ async function loadIndex() {
 }
 
 export async function saveBook(book: LocalBook, file: File) {
-  await setMany([[book.filename, file], [[book.filename], book]], shelf);
-  setLocalBooks((books: LocalBook[]) => [book, ...books.filter((entry) => entry.filename !== book.filename)]);
+  await setMany(
+    [
+      [book.filename, file],
+      [[book.filename], book],
+    ],
+    shelf,
+  );
+  setLocalBooks((books: LocalBook[]) => [
+    book,
+    ...books.filter((entry) => entry.filename !== book.filename),
+  ]);
 }
 
 export async function removeBook(book: LocalBook) {

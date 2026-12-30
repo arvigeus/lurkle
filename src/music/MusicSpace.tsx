@@ -65,7 +65,10 @@ function Songs() {
   const favorites = () => param(search, "view") === "favorites";
   const collection = () => parseCollection(param(search, "collection"));
   // The chart's country, and where songs must be available. The saved region until one is chosen.
-  const region = () => regionCode(param(search, "country")) || app.settings.settings().region;
+  const region = () =>
+    param(search, "country") === "all"
+      ? "ZZ"
+      : regionCode(param(search, "country")) || app.settings.settings().region;
   const fields = (): Field[] => {
     if (collection()) return [];
     return [
@@ -187,9 +190,10 @@ function Songs() {
             fallback={
               <Show when={!favorites() && !collection() && !request().playlist}>
                 <CountryPicker
-                  value={region()}
+                  value={region() === "ZZ" ? "" : region()}
+                  all="All countries"
                   label="Chart country"
-                  onChange={(country) => setSearch({ country, genre: undefined })}
+                  onChange={(country) => setSearch({ country: country || "all", genre: undefined })}
                 />
               </Show>
             }

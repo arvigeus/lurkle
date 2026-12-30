@@ -293,17 +293,23 @@ export function GamePage(props: {
             </dl>
           </Show>
           <Show when={pictures().length}>
-            <div class="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
+            <div
+              role="region"
+              aria-label="Screenshots"
+              class="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-color:#ffffff22_transparent] [scrollbar-width:thin]"
+            >
               <For each={pictures()}>
                 {(src, index) => (
                   <button
-                    class="min-w-0 overflow-hidden rounded-card bg-black hover:ring-2 hover:ring-accent"
+                    type="button"
+                    class="shrink-0 snap-start overflow-hidden rounded-card bg-black hover:ring-2 hover:ring-accent"
                     onClick={() => setZoom(index())}
                   >
                     <img
                       src={src}
-                      class="max-h-48 w-full object-contain [image-rendering:pixelated]"
+                      class="h-[94px] max-w-[175px] object-contain [image-rendering:pixelated]"
                       alt={"Screenshot " + (index() + 1)}
+                      loading="lazy"
                     />
                   </button>
                 )}

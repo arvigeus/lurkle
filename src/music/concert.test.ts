@@ -5,7 +5,8 @@ import { mediaLink } from "../lib/mediaLink";
 import type { Concert } from "../media";
 import { Favorite } from "../schemas";
 import { createPlayer } from "../playback/player";
-import { concertQueue, parseParts, setlist } from "./concert";
+import { archiveConcertTracks, concertQueue, parseParts, setlist } from "./concert";
+import { afterEach, vi } from "vite-plus/test";
 
 const video = "https://youtu.be/abcde123456";
 const show: Concert = {
@@ -19,6 +20,29 @@ const show: Concert = {
       "\n\nhttps://example.org/set.mp4?x=1\nhttps://example.org/event\nhttps://example.org/encore.mp3",
   ),
 };
+afterEach(() => vi.unstubAllGlobals());
+it("builds an ordered integrated queue from public Archive tracks", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        files: [
+          { name: "10.mp3", title: "Finale", track: "10" },
+          { name: "2.mp3", title: "Opening", track: "2", source: "original" },
+          { name: "2_64kb.mp3", original: "2.mp3" },
+          { name: "../bad.mp3" },
+          { name: "private.mp3", private: "true" },
+        ],
+      }),
+    ),
+  );
+  const tracks = await archiveConcertTracks(
+    { ...show, id: "archive-example" },
+    new AbortController().signal,
+  );
+  expect(tracks.map((track) => track.name)).toEqual(["Opening", "Finale"]);
+  expect(tracks[0].url).toBe("https://archive.org/download/example/2.mp3");
+});
 it("normalizes known media hosts and leaves arbitrary pages external", () => {
   for (const url of [
     video,

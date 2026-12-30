@@ -48,7 +48,13 @@ export default function FilterDialog(props: {
         <div class="my-1 grid grid-cols-2 gap-3 *:last:odd:col-span-full">
           <For each={props.fields}>
             {(field) => (
-              <label class="grid min-w-0 gap-1.5 text-sm text-[#babcc4]">
+              <label
+                class={
+                  field.type === "toggle"
+                    ? "col-span-full flex cursor-pointer items-center justify-between gap-3 py-1 text-sm"
+                    : "grid min-w-0 gap-1.5 text-sm text-[#babcc4]"
+                }
+              >
                 {field.label}
                 <FieldInput field={field} value={props.values[field.key] ?? ""} />
               </label>
@@ -80,6 +86,16 @@ export default function FilterDialog(props: {
 function FieldInput(props: { field: Field; value: string }) {
   return (
     <Switch>
+      <Match when={props.field.type === "toggle"}>
+        <input
+          type="checkbox"
+          role="switch"
+          class="h-6 w-10 cursor-pointer appearance-none rounded-full bg-white/20 p-1 before:block before:size-4 before:rounded-full before:bg-white checked:bg-accent checked:before:translate-x-4 checked:before:bg-black"
+          name={props.field.key}
+          value="1"
+          checked={props.value === "1"}
+        />
+      </Match>
       <Match when={props.field.type === "select" && props.field}>
         {(field) => <SelectInput field={field()} value={props.value} />}
       </Match>

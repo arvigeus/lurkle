@@ -1,4 +1,5 @@
-import { getJson } from "../lib/http";
+import { chartRows, type ChartEntry } from "../lib/appleChart";
+import { getJson, ServiceError } from "../lib/http";
 import { secure } from "../lib/url";
 import type { Episode, Podcast } from "../media";
 
@@ -27,7 +28,24 @@ export async function podcasts(country: string, q: string, id: string, signal: A
   const params = new URLSearchParams({ country });
   if (id) params.set("id", id);
   else if (q.trim()) params.set("q", q.trim());
-  const rows = await getJson<Row[]>("/api/podcasts?" + params, { signal });
+  const rows: Row[] = await getJson<Row[]>("/api/podcasts?" + params, { signal }).catch(
+    async (error: unknown) => {
+      // Apple's public RSS feed permits browser requests even when the edge lookup fails.
+      if (
+        id ||
+        q.trim() ||
+        !(error instanceof ServiceError) ||
+        error.status !== 502 ||
+        !/^[a-z]{2}$/i.test(country)
+      )
+        throw error;
+      const data = await getJson<{ feed: { entry?: ChartEntry[] } }>(
+        `https://itunes.apple.com/${country.toLowerCase()}/rss/toppodcasts/limit=50/json`,
+        { signal },
+      );
+      return chartRows(data.feed.entry);
+    },
+  );
   const shows: Podcast[] = [];
   const episodes: Episode[] = [];
   for (const row of rows) {

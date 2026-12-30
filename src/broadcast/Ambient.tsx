@@ -11,9 +11,19 @@ import Fan from "@lucide/solid/icons/fan";
 import TrainFront from "@lucide/solid/icons/train-front";
 import Bars from "@lucide/solid/icons/chart-no-axes-column";
 import Play from "@lucide/solid/icons/play";
+import Pin from "@lucide/solid/icons/pin";
+import PinOff from "@lucide/solid/icons/pin-off";
 import { AppContext } from "../app/context";
 import { itemKey, recordingKey, type Recording, type Mix } from "../media";
 import { createAmbient, layers } from "../playback/ambient";
+
+import {
+  ambientPinKey,
+  DEFAULT_AMBIENT_PINS,
+  toggleAmbientPin,
+  visibleLayers,
+  type AmbientPin,
+} from "../playback/ambientSelection";
 import { FavoriteButton } from "../ui/FavoriteButton";
 
 import { presets, credit } from "../lib/recording";
@@ -73,7 +83,26 @@ export default function Ambient(props: { favorites: boolean; query: string }) {
     return engine;
   }
   const online = () => current()?.mix.online ?? [];
+  const pins = () => app.settings.settings().ambientPins ?? DEFAULT_AMBIENT_PINS;
+  const pinned = (layer: AmbientPin) =>
+    pins().some((p) => ambientPinKey(p) === ambientPinKey(layer));
+  const displayed = () =>
+    visibleLayers(pins(), levels(), online(), props.query.trim() ? matches : undefined);
+  // Old mixes store café in a numbered slot. Keep one slider for that recording.
+  function playbackLayer(pin: AmbientPin) {
+    if (typeof pin === "number") return pin;
+    const index = levels().findIndex(
+      (level, i) => level && presets[i] && recordingKey(presets[i]) === recordingKey(pin),
+    );
+    return index < 0 ? pin : index;
+  }
+  function togglePin(layer: AmbientPin) {
+    void app.settings
+      .setAmbientPins(toggleAmbientPin(pins(), layer))
+      .catch(() => app.notify("Couldn’t save your ambient selection."));
+  }
   function adjust(layer: number | Recording, value: number) {
+    layer = playbackLayer(layer);
     const next = typeof layer === "number" ? levels().with(layer, value) : levels();
     const clips = [...online()];
     if (typeof layer !== "number") {
@@ -105,10 +134,12 @@ export default function Ambient(props: { favorites: boolean; query: string }) {
     const clip = typeof layer === "number" ? presets[layer] : layer;
     const Icon = index === undefined ? AudioLines : icons[index];
     const name = typeof layer === "number" ? layers[layer][0] : layer.name;
-    const level = () =>
-      typeof layer === "number"
-        ? levels()[layer]
-        : (online().find((x) => recordingKey(x) === recordingKey(layer))?.level ?? 0);
+    const level = () => {
+      const target = playbackLayer(layer);
+      return typeof target === "number"
+        ? levels()[target]
+        : (online().find((x) => recordingKey(x) === recordingKey(target))?.level ?? 0);
+    };
     return (
       <li class={row}>
         <div class="relative flex min-w-0 flex-1 items-center gap-3.5 max-md:gap-2 has-aria-pressed:text-accent">
@@ -148,6 +179,16 @@ export default function Ambient(props: { favorites: boolean; query: string }) {
             </small>
           </div>
         </div>
+        <button
+          type="button"
+          class="icon-btn size-9 shrink-0 text-muted aria-pressed:text-accent"
+          aria-label={(pinned(layer) ? "Unpin " : "Pin ") + name}
+          title={pinned(layer) ? "Unpin from default sounds" : "Pin to default sounds"}
+          aria-pressed={pinned(layer) ? "true" : "false"}
+          onClick={() => togglePin(layer)}
+        >
+          {pinned(layer) ? <PinOff size={16} /> : <Pin size={16} />}
+        </button>
         <input
           type="range"
           min="0"
@@ -170,7 +211,15 @@ export default function Ambient(props: { favorites: boolean; query: string }) {
       <section>
         <h3 class="px-3.5 pt-4 text-sm font-semibold text-muted">{props.label}</h3>
         <ul>
-          <For each={feed.items()}>{(clip) => <Layer layer={clip} />}</For>
+          <For
+            each={feed
+              .items()
+              .filter(
+                (clip) => !displayed().some((pin) => ambientPinKey(pin) === recordingKey(clip)),
+              )}
+          >
+            {(clip) => <Layer layer={clip} />}
+          </For>
         </ul>
         <FeedFooter feed={feed} loading="Searching…" empty="No matching recordings." />
       </section>
@@ -219,53 +268,23 @@ export default function Ambient(props: { favorites: boolean; query: string }) {
         </ul>
       }
     >
-      <div class="flex min-h-14 items-center gap-2 px-3.5 max-md:px-1">
-        <Show
-          when={current()}
-          fallback={
-            <p class="text-sm text-muted">
-              Choose sounds to layer them or search for more recordings.
-            </p>
-          }
-        >
-          {(active) => (
-            <>
-              <span class="min-w-0 flex-1 truncate text-sm text-muted">{active().mix.name}</span>
-              <FavoriteButton item={active().mix} />
-            </>
-          )}
-        </Show>
-      </div>
+      <Show when={current()}>
+        {(active) => (
+          <div class="flex min-h-14 items-center gap-2 px-3.5 max-md:px-1">
+            <span class="min-w-0 flex-1 truncate text-sm text-muted">{active().mix.name}</span>
+            <FavoriteButton item={active().mix} />
+          </div>
+        )}
+      </Show>
       <ul>
-        <For each={layers}>
-          {([name, detail], index) => (
-            <Show when={matches(name + " " + detail)}>
-              <Layer layer={index()} />
-            </Show>
-          )}
+        <For each={displayed()} keyed={ambientPinKey}>
+          {(layer) => <Layer layer={layer()} />}
         </For>
-        <Show when={!props.query.trim()}>
-          <For each={online()} keyed={recordingKey}>
-            {(clip) => <Layer layer={clip()} />}
-          </For>
-        </Show>
       </ul>
       <Show when={props.query.trim()} keyed>
         {(query) => (
           <>
-            <Show
-              when={app.settings.keys().freesound}
-              keyed
-              fallback={
-                <p class="px-3.5 py-3 text-sm text-muted">
-                  Add a Freesound API key in{" "}
-                  <button class="text-accent hover:underline" onClick={() => app.openSettings()}>
-                    Settings
-                  </button>{" "}
-                  to search Freesound too.
-                </p>
-              }
-            >
+            <Show when={app.settings.keys().freesound} keyed>
               {(key) => (
                 <Results label="Freesound" load={(signal) => freesound(query, key, signal)} />
               )}

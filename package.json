@@ -3,7 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "npm@12.2.3",
   "scripts": {
     "dev": "vp dev",
     "build": "tsc -b && vp build",
@@ -31,11 +30,11 @@
     "cf": "^1.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-    "vite-plus": "1.11.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
   },
   "devEngines": {
     "packageManager": {
@@ -44,6 +43,7 @@
       "onFail": "download"
     }
   },
+  "packageManager": "npm@12.2.3",
   "allowScripts": {
     "esbuild@0.28.2": true,
     "workerd@1.20261216.1": true

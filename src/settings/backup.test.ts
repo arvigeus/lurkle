@@ -3,6 +3,7 @@ import example from "../../docs/example-backup.json?raw";
 import { describe, expect, it } from "vite-plus/test";
 import { EMPTY, type Stored } from "../storage";
 import { encodeBackup, readBackup, SECTIONS } from "./backup";
+import { DEFAULT_AMBIENT_PINS } from "../playback/ambientSelection";
 
 const data: Stored = {
   ...EMPTY,
@@ -63,6 +64,7 @@ describe("backup", () => {
       exported: expect.any(String),
       keys: data.settings.keys,
       playlist: data.settings.playlist,
+      ambientPins: DEFAULT_AMBIENT_PINS,
       providerListUrl: list.url,
       providers: [
         { space: "Movies", name: "A", mode: "External link", url: "https://a.example/{imdbId}" },
@@ -74,7 +76,12 @@ describe("backup", () => {
     const { sections, changes } = readBackup(text, EMPTY);
     expect(sections).toEqual(SECTIONS);
     expect(changes).toEqual({
-      settings: { ...EMPTY.settings, keys: data.settings.keys, playlist: data.settings.playlist },
+      settings: {
+        ...EMPTY.settings,
+        keys: data.settings.keys,
+        playlist: data.settings.playlist,
+        ambientPins: DEFAULT_AMBIENT_PINS,
+      },
       providers: data.providers,
       providerList: { url: list.url, providers: [], updated: 0, checked: 0 },
       favorites: data.favorites,
@@ -88,7 +95,11 @@ describe("backup", () => {
     expect(Object.keys(JSON.parse(text))).toEqual(["format", "version", "exported", key]);
     const { changes, sections } = readBackup(text, EMPTY);
     expect(sections).toEqual([key]);
-    if (key === "playlist" || key === "keys")
+    if (key === "ambientPins")
+      expect(changes).toEqual({
+        settings: { ...EMPTY.settings, ambientPins: DEFAULT_AMBIENT_PINS },
+      });
+    else if (key === "playlist" || key === "keys")
       expect(changes).toEqual({ settings: { ...EMPTY.settings, [key]: here.settings[key] } });
     else if (key === "providerListUrl")
       expect(changes).toEqual({ providerList: { ...list, providers: [], checked: 0, updated: 0 } });
@@ -106,7 +117,7 @@ describe("backup", () => {
   it("distinguishes empty sections from missing ones", () => {
     const { changes } = readBackup(encodeBackup(EMPTY), here);
     expect(changes).toEqual({
-      settings: { ...here.settings, keys: {}, playlist: "" },
+      settings: { ...here.settings, keys: {}, playlist: "", ambientPins: DEFAULT_AMBIENT_PINS },
       providers: [],
       providerList: null,
       favorites: [],

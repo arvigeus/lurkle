@@ -55,7 +55,8 @@ export default function AuthorFeed(props: Props) {
 
 function AuthorProfile(props: Props & { author: AuthorResult }) {
   const { key } = props.author;
-  const { filters, archive } = props.selection;
+  const { filters } = props.selection;
+  const archive = filters.archive === "1";
   const author = createFetch((signal) => bookAuthor(key, signal));
   const works = createFeed(
     (cursor, signal) =>

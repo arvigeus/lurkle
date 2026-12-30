@@ -55,24 +55,36 @@ export default function LocalBookView(props: { book: LocalBook }) {
         info={joinInfo(book.author, book.year, book.language, "On this device")}
         actions={
           <>
-            <button class="btn btn-primary" disabled={busy()} onClick={() => void read()}>Read</button>
-            <button class="btn" disabled={busy()} onClick={() => void remove()}>Remove</button>
+            <button class="btn btn-primary" disabled={busy()} onClick={() => void read()}>
+              Read
+            </button>
+            <button class="btn" disabled={busy()} onClick={() => void remove()}>
+              Remove
+            </button>
           </>
         }
       />
       <div class={COLUMN}>
         <p class="my-4 text-sm text-muted">{book.filename}</p>
-        <Show when={error()}><p role="alert">{error()}</p></Show>
+        <Show when={error()}>
+          <p role="alert">{error()}</p>
+        </Show>
         <p class="whitespace-pre-line">{book.description}</p>
       </div>
       <Show when={reading()} keyed>
         {(content) => (
-          <Dialog title={book.name} class="w-[min(1000px,96vw)]" onClose={() => setReading(undefined)}>
+          <Dialog
+            title={book.name}
+            class="w-[min(1000px,96vw)]"
+            onClose={() => setReading(undefined)}
+          >
             {typeof content === "string" ? (
               <article class="mx-auto mt-5 h-[72dvh] max-w-[68ch] overflow-auto font-serif text-lg leading-relaxed whitespace-pre-wrap wrap-anywhere">
                 {content}
               </article>
-            ) : <Pdf file={content} title={book.name} />}
+            ) : (
+              <Pdf file={content} title={book.name} />
+            )}
           </Dialog>
         )}
       </Show>

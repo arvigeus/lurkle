@@ -38,7 +38,6 @@ const OTHER_CATALOGS: Record<TitleSpace, { value: string; label: string }[]> = {
   movies: [{ value: "anime", label: "Anime" }],
   series: [{ value: "anime", label: "Anime" }],
   books: [
-    { value: "archive", label: "Internet Archive" },
     { value: "audiobooks", label: "Audiobooks" },
     { value: "comics", label: "Comics" },
     { value: "manga", label: "Manga" },
@@ -82,7 +81,6 @@ export default function TitleSpace(props: RouteSectionProps) {
       anime: isFilmSpace(space()) && param(search, "catalog") === "anime",
       shelf: archiveShelf(other()?.value),
       manga: other()?.value === "manga",
-      archive: space() === "books" && param(search, "catalog") === "archive",
       query: param(search, "q"),
     }),
     { equals: sameJson },
@@ -92,9 +90,19 @@ export default function TitleSpace(props: RouteSectionProps) {
   const fields = createMemo(() =>
     titleFields(base(), app.settings.keys(), app.settings.settings().region),
   );
-  const filters = createMemo(() => cleanFilters(asFilters(search), fields()), {
-    equals: sameJson,
-  });
+  const filters = createMemo(
+    () =>
+      cleanFilters(
+        {
+          ...asFilters(search),
+          ...(param(search, "catalog") === "archive" ? { archive: "1" } : {}),
+        },
+        fields(),
+      ),
+    {
+      equals: sameJson,
+    },
+  );
   const combinedSearch = () => destinations().length > 0;
   const byCountry = () => fields().some((field) => field.key === "country");
   const dialogFields = () => fields().filter((field) => field.key !== "country");
@@ -139,7 +147,7 @@ export default function TitleSpace(props: RouteSectionProps) {
                 label={SPACE_LABEL[space()]}
                 options={OTHER_CATALOGS[space()]}
                 value={other()?.value}
-                onChange={(catalog) => setSearch({ catalog, by: undefined })}
+                onChange={(catalog) => setSearch({ catalog, by: undefined, archive: undefined })}
               />
             </Show>
           }
@@ -288,7 +296,11 @@ export default function TitleSpace(props: RouteSectionProps) {
             const cleared = Object.fromEntries(
               dialogFields().map((field) => [field.key, undefined]),
             );
-            setSearch({ ...cleared, ...values });
+            setSearch({
+              ...cleared,
+              ...values,
+              ...(param(search, "catalog") === "archive" ? { catalog: undefined } : {}),
+            });
           }}
           onClose={() => setFiltering(false)}
         />
@@ -327,8 +339,8 @@ function TitleFeed(props: { request: TitleRequest; search: string; noun: string 
   );
   const includeLocal =
     selection.space === "books" &&
+    !selection.shelf &&
     !selection.manga &&
-    !selection.archive &&
     (!selection.searchBy || selection.searchBy === "title") &&
     !Object.keys(selection.filters).length;
   const items = createMemo(() => {

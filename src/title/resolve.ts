@@ -46,6 +46,14 @@ export async function resolveTitle(
 ): Promise<Resolved> {
   // Each catalog's code loads when a page needs it.
   if (space === "books") {
+    if (slug.startsWith("appleaudio-")) {
+      const details = await (
+        await import("../sources/appleAudiobooks")
+      ).appleAudioDetails(slug, signal);
+      return details
+        ? { kind: "found", item: details.book }
+        : missing("Apple Books doesn’t list this audiobook.");
+    }
     if (slug.startsWith("local-")) {
       const { loadBooks } = await import("../browse/localLibrary");
       const item = (await loadBooks()).find((book) => book.id === slug);

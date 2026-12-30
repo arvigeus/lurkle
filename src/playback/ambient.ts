@@ -4,10 +4,14 @@ export { layers } from "./layers";
 export function soundSamples(index: number, rate: number, output: Float32Array) {
   let slow = 0,
     mid = 0,
-    crackle = 0;
+    crackle = 0,
+    rumble = 0.65,
+    thunderLow = 0,
+    thunderBody = 0;
   // Voss-McCartney pink noise: replace one octave at a time, plus white noise.
   const octaves = new Float32Array(12);
   let pink = 0;
+  const decay = Math.exp(-1 / (rate * 2.8));
   const low = 1 - Math.exp((-2 * Math.PI * 120) / rate);
   const high = 1 - Math.exp((-2 * Math.PI * 2100) / rate);
   // Blend the continuation into the opening at equal power so the loop never dips to silence.
@@ -63,6 +67,15 @@ export function soundSamples(index: number, rate: number, output: Float32Array) 
         const beat = (i / rate) % 0.84;
         const wheels = Math.exp(-beat * 24) + Math.exp(-((beat + 0.68) % 0.84) * 24);
         value = slow * 0.7 + mid * 0.07 + wheels * (mid * 0.35 + slow * 0.6);
+        break;
+      }
+      case 9: {
+        // Low, rolling noise with uneven swells and a long decay.
+        if (Math.random() < 0.22 / rate) rumble = 0.65 + Math.random() * 0.35;
+        rumble *= decay;
+        thunderLow += 0.012 * (noise - thunderLow);
+        thunderBody += 0.0015 * (noise - thunderBody);
+        value = (thunderLow * 2 + thunderBody * 7) * rumble;
         break;
       }
       default:

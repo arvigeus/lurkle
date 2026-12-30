@@ -95,7 +95,9 @@ Choose how each provider opens.
 ### Live concerts
 
 Choose **Live Concerts** in Music to search the [Live Music Archive](https://archive.org/details/etree)
-and open a show in its embedded player. Star a show to save it.
+by artist, concert or song. Shows appear newest first by performance date.
+Song matches depend on the uploader’s metadata. Select a show to queue its
+public MP3 tracks in Lurkle, or use the external link to open the Archive page.
 
 Use **+** for your own concerts. Paste one HTTPS URL per line in performance
 order. You can label a line with `Encore | https://…`. Expand a multipart show
@@ -115,10 +117,11 @@ episodes in this browser. Song providers, shuffle and repeat apply only to songs
 Choose **Ambient** in the Radio heading. Tap a sound or move its slider
 to start a layer. Star the mix to save its levels in Ambient favorites. The
 player pauses all layers together. Select **Edit mix** to return while browsing.
-Layer rain, ocean, wind, fire, thunder, café chatter, a fan, a train, or white,
-pink and brown noise. [Café by Ultra-Edward](https://freesound.org/people/Ultra-Edward/sounds/823831/)
-and [Thunder by TRP](https://freesound.org/people/TRP/sounds/717845/) stream
-CC0 Freesound previews without a key. The browser synthesizes the other nine layers locally.
+All ten default sounds, including thunder, are generated locally.
+Pin a search result to keep it on the main screen. Unpinned sounds stay visible
+while playing. Search for a removed sound to pin it again, or search for
+[Café](https://freesound.org/people/Ultra-Edward/sounds/823831/) to add the
+online recording without a Freesound key.
 
 Search Ambient for short recordings from Wikimedia Commons. Add a Freesound
 API key in Settings to include CC0 previews from Freesound. Searches go directly
@@ -130,9 +133,14 @@ cover noncommercial use.
 
 ### Books
 
-Choose **Audiobooks** or **Comics** in the Books heading to explore LibriVox
-recordings and comics on the Internet Archive without an API key. Search by
-title or creator and filter by year. **Listen** resumes the audiobook in Lurkle at the saved
+**Audiobooks** opens the Apple Books chart. Charts and searches fall back to
+the US store when the selected region has no matches. Open a listing for the
+store link and your configured providers.
+
+Enable **Internet Archive only** in Filters for public scans in Books or
+LibriVox recordings in Audiobooks. Comics use the Internet Archive by default.
+
+For Archive recordings, **Listen** resumes the audiobook in Lurkle at the saved
 chapter and position. Select a row under **Chapters** to jump to a recording.
 The player advances automatically. **Listening options** still includes the
 Internet Archive page. Each catalog accepts its own external search providers
@@ -431,6 +439,7 @@ for a comparison with the old app.
 - `/api/gutenberg` requests the plain text of a public book by numeric ID.
   Scanned pages load directly from the Internet Archive. Reading positions
   stay in this browser and are excluded from backups.
+- `/api/audiobooks` sends audiobook searches and listing IDs to Apple Books.
 - `/api/podcasts` looks up charts, searches and show IDs in Apple Podcasts.
   Audio plays directly from episode hosts. Podcast and audiobook positions stay in this
   browser and are excluded from backups.

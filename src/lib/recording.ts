@@ -1,15 +1,7 @@
 import type { Recording } from "../media";
 
 export const presets: Partial<Record<number, Recording>> = {
-  9: {
-    source: "freesound",
-    id: 717845,
-    name: "Thunder",
-    artist: "TRP",
-    license: "CC0",
-    duration: 177.62,
-    url: "https://cdn.freesound.org/previews/717/717845_97550-hq.mp3",
-  },
+  // Retained for mixes saved before café became an optional recording.
   10: {
     source: "freesound",
     id: 823831,
@@ -30,7 +22,6 @@ export function validRecording(clip: Recording) {
     return false;
   if (clip.source === "freesound")
     return (
-      !Object.values(presets).some((p) => p?.id === clip.id) &&
       /^https:\/\/cdn\.freesound\.org\/previews\/\d+\/\d+_\d+-hq\.mp3$/.test(clip.url) &&
       clip.url.includes("/" + clip.id + "_")
     );

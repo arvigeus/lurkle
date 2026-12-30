@@ -12,4 +12,4 @@ export const layers = [
   ["Thunder", "Distant rolls"],
   ["Café", "Conversation and cups"],
 ] as const;
-export const synthesizedCount = 9;
+export const synthesizedCount = 10;

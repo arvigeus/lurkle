@@ -23,8 +23,6 @@ export interface TitleSelection {
   space: TitleSpace;
   /** Movies and Series can show the anime catalog instead. */
   anime: boolean;
-  /** Books can keep to the Internet Archive's public scans. */
-  archive: boolean;
   manga: boolean;
   shelf?: ArchiveShelf;
   query: string;
@@ -69,10 +67,15 @@ export function titleFields(
   const catalog = catalogOf(s, keys);
   const film = s.space === "books" ? "movies" : s.space;
   const searching = !!s.query;
+  const archive: Field = { type: "toggle", key: "archive", label: "Internet Archive only" };
   switch (catalog) {
     case "audiobooks":
     case "comics":
-      return [...yearFields(1), sortField({ newest: "Newest", oldest: "Oldest" })];
+      return [
+        ...yearFields(1),
+        sortField({ newest: "Newest", oldest: "Oldest" }),
+        ...(catalog === "audiobooks" ? [archive] : []),
+      ];
     case "openlibrary":
       return [
         { type: "text", key: "subject", label: "Subject", placeholder: "Fantasy, history…" },
@@ -85,6 +88,7 @@ export function titleFields(
         },
         select("sort", "Order", fromRecord(BOOK_SORTS), "Relevance"),
         ...yearFields(1),
+        archive,
       ];
     case "manga":
     case "anime":
@@ -168,6 +172,15 @@ export async function browseTitles(
   const { space, query, filters } = s;
   if (space === "books" && s.manga)
     return (await import("../sources/anilist")).browseManga(query, page, filters, signal);
+  if (space === "books" && s.shelf === "audiobooks" && filters.archive !== "1")
+    return (await import("../sources/appleAudiobooks")).browseAudiobooks(
+      query,
+      page,
+      filters,
+      signal,
+      region,
+      s.searchBy,
+    );
   if (space === "books" && s.shelf)
     return (await import("../sources/archiveBooks")).browseArchiveBooks(
       s.shelf,
@@ -182,7 +195,7 @@ export async function browseTitles(
       query,
       page,
       filters,
-      s.archive,
+      filters.archive === "1",
       signal,
       s.searchBy,
     );

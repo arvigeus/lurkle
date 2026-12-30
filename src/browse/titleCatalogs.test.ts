@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { searchAnilistPeople, anilistAppearances } from "../sources/anilist";
-import { searchModes } from "./titleCatalogs";
+import { browseTitles, titleFields, searchModes } from "./titleCatalogs";
 import { bookQuery, searchAuthors, browseBooks } from "../sources/openlibrary";
 import { searchTmdbPeople } from "../sources/tmdb";
 import { searchTvmazePeople, tvmazeCredits } from "../sources/tvmaze";
 
-const base = { space: "movies", query: "", anime: false, manga: false, archive: false } as const;
+const base = { space: "movies", query: "", anime: false, manga: false } as const;
 it("offers people only when a people catalog is available", () => {
   expect(searchModes(base, { omdb: "key" })).toEqual([]);
   expect(searchModes(base, { tmdb: "key" })).toContainEqual(["people", "People"]);
@@ -117,4 +117,23 @@ it("links character appearances and manga credits to the correct title pages", a
   ]);
   expect(fetcher.mock.calls[0][1]?.body).toContain("media(type:ANIME");
   expect(fetcher.mock.calls[1][1]?.body).toContain("staffMedia(type:MANGA");
+});
+
+it("offers the Archive switch for books and audiobooks, and switches audiobook sources", async () => {
+  const books = { ...base, space: "books" } as const;
+  const audio = { ...books, shelf: "audiobooks" } as const;
+  for (const selection of [books, audio])
+    expect(titleFields(selection, {}, "US")).toContainEqual(
+      expect.objectContaining({ key: "archive", type: "toggle" }),
+    );
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json([{ id: 5, name: "Example" }]))
+    .mockResolvedValueOnce(Response.json({ response: { numFound: 0, docs: [] } }));
+  const chart = await browseTitles({ ...audio, filters: {} }, 1, {}, "US", signal, vi.fn());
+  expect(chart.items[0]).toMatchObject({ id: "appleaudio-US-5" });
+  expect(fetcher.mock.calls[0][0]).toContain("chart=1");
+  await browseTitles({ ...audio, filters: { archive: "1" } }, 1, {}, "US", signal, vi.fn());
+  expect(fetcher.mock.calls[1][0]).toContain("librivoxaudio");
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });

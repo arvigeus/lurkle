@@ -49,6 +49,11 @@ export function createSettingsState(initial: {
       setSettings(next);
       await save("settings", next);
     },
+    async setAmbientPins(ambientPins: NonNullable<Settings["ambientPins"]>) {
+      const next = { ...settings(), ambientPins };
+      setSettings(next);
+      await save("settings", next);
+    },
     async togglePlayback(mode: "shuffle" | "repeat") {
       const next = { ...settings(), [mode]: !settings()[mode] };
       setSettings(next);

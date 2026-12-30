@@ -8,6 +8,7 @@ import { handleManga } from "./manga";
 import { handleMal } from "./mal";
 import { handlePodcasts } from "./podcasts";
 import { handleMusic } from "./music";
+import { handleAudiobooks } from "./audiobooks";
 import { privateJson } from "./respond";
 
 export async function route(
@@ -23,6 +24,7 @@ export async function route(
     pathname !== "/api/game-metadata" &&
     pathname !== "/api/gutenberg" &&
     pathname !== "/api/podcasts" &&
+    pathname !== "/api/audiobooks" &&
     pathname !== "/api/manga" &&
     pathname !== "/api/music" &&
     pathname !== "/api/mal"
@@ -42,6 +44,7 @@ export async function route(
   if (pathname === "/api/manga") return handleManga(request);
   if (pathname === "/api/gutenberg") return handleGutenberg(request);
   if (pathname === "/api/podcasts") return handlePodcasts(request);
+  if (pathname === "/api/audiobooks") return handleAudiobooks(request);
   if (pathname === "/api/game-details") return gameDetails(request);
   if (pathname === "/api/game-metadata") return gameMetadata(request);
   return pathname === "/api/music" ? handleMusic(request, waitUntil) : handleMal(request);

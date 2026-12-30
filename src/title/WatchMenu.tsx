@@ -64,6 +64,10 @@ export function WatchMenu(props: {
     if (item.space === "series") return;
     if (audio() && props.listen) return { name: "Listen in Lurkle", run: props.listen };
     if (props.read) return { name: "Read in Lurkle", run: props.read };
+    if (audio() && item.kind === "book" && item.link) {
+      const url = item.link;
+      return { name: "Apple Books", run: () => openExternal(url) };
+    }
     if (item.kind === "book" && item.reader) {
       const url = item.reader;
       return { name: "Internet Archive", run: () => openExternal(url) };
@@ -116,6 +120,20 @@ export function WatchMenu(props: {
               : "Watch options"
         }
       >
+        <Show
+          when={
+            audio() &&
+            props.item.kind === "book" &&
+            props.item.id.startsWith("appleaudio-") &&
+            props.item.link
+          }
+        >
+          {(link) => (
+            <MenuItem note="Store listing" onClick={() => openExternal(link())}>
+              Open in Apple Books
+            </MenuItem>
+          )}
+        </Show>
         <Show when={props.item.kind === "book" && props.item.reader}>
           {(reader) => (
             <MenuItem note="Internet Archive" onClick={() => openExternal(reader())}>

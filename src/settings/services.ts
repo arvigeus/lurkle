@@ -1,5 +1,6 @@
 // Services that take a key, and the page where people get one.
 import { browserRegion } from "../lib/locale";
+import type { Recording } from "../media";
 
 export const SERVICES = [
   {
@@ -56,6 +57,8 @@ export interface Settings {
   videoVisible: boolean;
   shuffle: boolean;
   repeat: boolean;
+  /** Layers and recordings shown on the ambient screen. Undefined uses the defaults. */
+  ambientPins?: (number | Recording)[];
 }
 
 /** YouTube's rules for embeds ask for a visible player, so the video shows until hidden. */

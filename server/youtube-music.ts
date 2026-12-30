@@ -67,28 +67,67 @@ const field = (value: Json, ...path: string[]): Json =>
 const string = (value: Json) => (typeof value === "string" ? value : undefined);
 const list = (value: Json): Json[] => (Array.isArray(value) ? value : []);
 
-async function innertube(endpoint: string, body: object, region: string): Promise<Json> {
-  // The service accepts any recent web client version, named after its date.
-  const today = new Date().toISOString().slice(0, 10).replaceAll("-", "");
-  const response = await fetch(`${ORIGIN}/youtubei/v1/${endpoint}?prettyPrint=false`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: ORIGIN },
-    // Never followed: a redirect counts as a failure below.
-    redirect: "manual",
+// A generic HTTP client gets an unsupported-browser page without web configuration.
+const userAgent =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+interface WebClient {
+  version: string;
+  key?: string;
+}
+let webClient: { expires: number; value: WebClient } | undefined;
+
+/** Read the public web client's current version instead of guessing its release date. */
+async function clientConfig(refresh = false): Promise<WebClient> {
+  if (!refresh && webClient && webClient.expires > Date.now()) return webClient.value;
+
+  const response = await fetch(ORIGIN, {
+    headers: { "User-Agent": userAgent },
     signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({
-      ...body,
-      context: {
-        // Parsing relies on English labels.
-        client: {
-          clientName: "WEB_REMIX",
-          clientVersion: `1.${today}.01.00`,
-          hl: "en",
-          gl: region,
-        },
-      },
-    }),
   });
+  if (!response.ok) throw new PublicError(502, "YouTube Music configuration is unavailable.");
+  const html = await response.text();
+  const version = /"INNERTUBE_CONTEXT_CLIENT_VERSION"\s*:\s*"([\d.]+)"/.exec(html)?.[1];
+  const key = /"INNERTUBE_API_KEY"\s*:\s*"([\w-]+)"/.exec(html)?.[1];
+  if (!version) throw new PublicError(502, "YouTube Music configuration has changed.");
+  const value = { version, key };
+  // Store only resolved data. Worker requests cannot share pending network I/O.
+  webClient = { expires: Date.now() + 30 * 60 * 1000, value };
+  return value;
+}
+
+async function innertube(endpoint: string, body: object, region: string): Promise<Json> {
+  async function send(client: WebClient) {
+    const params = new URLSearchParams({ prettyPrint: "false" });
+    if (client.key) params.set("key", client.key);
+    return fetch(`${ORIGIN}/youtubei/v1/${endpoint}?${params.toString()}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: ORIGIN,
+        "User-Agent": userAgent,
+        "X-YouTube-Client-Name": "67",
+        "X-YouTube-Client-Version": client.version,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        ...body,
+        context: {
+          // Parsing relies on English labels.
+          client: {
+            clientName: "WEB_REMIX",
+            clientVersion: client.version,
+            hl: "en",
+            gl: region === "ZZ" ? undefined : region,
+          },
+        },
+      }),
+    });
+  }
+  let response = await send(await clientConfig());
+  // A stale web client can be rejected between refreshes.
+  if (response.status === 400 || response.status === 403)
+    response = await send(await clientConfig(true));
   if (!response.ok) throw new PublicError(502, `YouTube Music returned HTTP ${response.status}.`);
   return response.json();
 }

@@ -34,3 +34,25 @@ it("reads shows and audio episodes, ignoring insecure and video enclosures", asy
   expect(episodes[0].album).toBe("2026-01-02");
   expect([...episodes, ...shows].every((item) => v.is(Favorite, item))).toBe(true);
 });
+
+it("retries a failed public chart directly without sending search queries", async () => {
+  const fetcher = vi.fn(async (url: string) =>
+    url.startsWith("/api/")
+      ? new Response(null, { status: 502 })
+      : Response.json({
+          feed: {
+            entry: { id: { attributes: { "im:id": "42" } }, "im:name": { label: "Science" } },
+          },
+        }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const signal = new AbortController().signal;
+  expect((await podcasts("BG", "", "", signal)).shows).toMatchObject([
+    { id: "42", name: "Science" },
+  ]);
+  expect(fetcher.mock.calls[1][0]).toBe(
+    "https://itunes.apple.com/bg/rss/toppodcasts/limit=50/json",
+  );
+  await expect(podcasts("BG", "science", "", signal)).rejects.toMatchObject({ status: 502 });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});

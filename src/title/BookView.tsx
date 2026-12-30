@@ -96,6 +96,14 @@ export default function BookView(props: { book: Book }) {
   const [reading, setReading] = createSignal<string>();
   const details = createFetch(async (signal) => {
     const id = props.book.id;
+    if (id.startsWith("appleaudio-"))
+      return (
+        (await (await import("../sources/appleAudiobooks")).appleAudioDetails(id, signal)) ?? {
+          overview: undefined,
+          genres: undefined,
+          gallery: [],
+        }
+      );
     const ref = archiveBookId(id);
     if (ref)
       return (
@@ -126,7 +134,9 @@ export default function BookView(props: { book: Book }) {
             item={props.book}
             ids={ids()}
             read={sources().length ? () => setReading(props.book.id) : undefined}
-            listen={() => void listen()}
+            listen={
+              archiveBookId(props.book.id)?.shelf === "audiobooks" ? () => void listen() : undefined
+            }
           />
         }
       />

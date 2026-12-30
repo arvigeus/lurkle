@@ -762,7 +762,11 @@ function BackupButtons(props: {
         if (key === "playlist")
           return changes.settings?.playlist ? SECTION_LABEL[key] : "Music playlist (clear)";
         const size =
-          key === "keys" ? Object.keys(changes.settings?.keys ?? {}).length : changes[key]?.length;
+          key === "keys"
+            ? Object.keys(changes.settings?.keys ?? {}).length
+            : key === "ambientPins"
+              ? changes.settings?.ambientPins?.length
+              : changes[key]?.length;
         return SECTION_LABEL[key] + " (" + (size || "clear") + ")";
       });
       const warning = props.changed ? "\n\nUnsaved settings edits will be discarded." : "";

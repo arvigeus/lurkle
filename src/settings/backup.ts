@@ -5,6 +5,7 @@ import { secure } from "../lib/url";
 import { backupHeader, ProviderEntry, providerEntry } from "../providers/file";
 import { combineProviders } from "../providers/provider";
 import * as schema from "../schemas";
+import { DEFAULT_AMBIENT_PINS } from "../playback/ambientSelection";
 import type { Stored } from "../storage";
 
 const MAX_SIZE = 20_000_000;
@@ -12,6 +13,7 @@ const MAX_SIZE = 20_000_000;
 export const SECTION_LABEL = {
   keys: "API keys",
   playlist: "Music playlist",
+  ambientPins: "Ambient sounds",
   providers: "Playback providers",
   providerListUrl: "Provider list URL",
   favorites: "Favorites",
@@ -26,6 +28,7 @@ const Backup = v.object({
   version: v.literal(backupHeader.version),
   keys: v.optional(schema.Keys),
   playlist: v.optional(v.string()),
+  ambientPins: v.optional(schema.AmbientPins),
   providers: v.optional(v.array(ProviderEntry)),
   providerListUrl: v.optional(
     v.nullable(
@@ -49,6 +52,7 @@ export function encodeBackup(data: Library, sections: readonly BackupSection[] =
   const values = {
     keys: data.settings.keys,
     playlist: data.settings.playlist,
+    ambientPins: data.settings.ambientPins ?? DEFAULT_AMBIENT_PINS,
     providers: data.providers.map(providerEntry),
     providerListUrl: data.providerList?.url ?? null,
     favorites: data.favorites,
@@ -88,13 +92,22 @@ export function readBackup(text: string, current: Pick<Library, "settings" | "pr
     throw new ServiceError("This backup is damaged or from another version of Lurkle.");
   const sections = SECTIONS.filter((key) => parsed.output[key] !== undefined);
   if (!sections.length) throw new ServiceError("The backup contains no recognized sections.");
-  const { keys, playlist, providers, providerListUrl: url, favorites, links } = parsed.output;
+  const {
+    keys,
+    playlist,
+    ambientPins,
+    providers,
+    providerListUrl: url,
+    favorites,
+    links,
+  } = parsed.output;
   const changes: { -readonly [K in keyof Library]?: Library[K] } = {};
-  if (keys !== undefined || playlist !== undefined)
+  if (keys !== undefined || playlist !== undefined || ambientPins !== undefined)
     changes.settings = {
       ...current.settings,
       keys: keys ?? current.settings.keys,
       playlist: playlist ?? current.settings.playlist,
+      ...(ambientPins !== undefined ? { ambientPins } : {}),
     };
   if (providers) changes.providers = combineProviders(providers);
   if (url !== undefined && url !== (current.providerList?.url ?? null))

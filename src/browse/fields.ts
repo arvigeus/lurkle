@@ -8,6 +8,7 @@ export interface Option {
 }
 
 export type Field =
+  | { type: "toggle"; key: string; label: string }
   | {
       type: "select";
       key: string;
@@ -59,7 +60,7 @@ export function cleanFilters(values: Filters, fields: readonly Field[]): Filters
   const kept: Record<string, string> = {};
   for (const field of fields) {
     const value = values[field.key]?.trim();
-    if (!value) continue;
+    if (!value || (field.type === "toggle" && value !== "1")) continue;
     if (field.type === "select" && Array.isArray(field.options)) {
       if (!field.options.some((option) => option.value === value)) continue;
     } else if (field.type === "number" && !Number.isFinite(Number(value))) continue;
