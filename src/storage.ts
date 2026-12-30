@@ -3,7 +3,7 @@
 import { get, del, clear, createStore, getMany, set, setMany } from "idb-keyval";
 import * as v from "valibot";
 import * as schema from "./schemas";
-import type { Chapter, Episode, Performance } from "./media";
+import { itemKey, type Title, type Chapter, type Episode, type Performance } from "./media";
 import { DEFAULT_SETTINGS } from "./settings/services";
 
 const db = createStore("lurkle", "data");
@@ -103,10 +103,36 @@ export function saveAll(values: Partial<Stored>): Promise<void> {
 
 // A player being unmounted after Clear all must not recreate its bookmark.
 let generation = 0;
+export interface SeriesPosition {
+  season: number;
+  episode: number;
+}
+export function seriesBookmark(title: Title) {
+  const opened = generation;
+  const key = "watch/" + itemKey(title);
+  return {
+    async read() {
+      const saved = await get<SeriesPosition>(key, db).catch(() => undefined);
+      if (
+        saved &&
+        Number.isSafeInteger(saved.season) &&
+        saved.season > 0 &&
+        Number.isSafeInteger(saved.episode) &&
+        saved.episode > 0
+      )
+        return saved;
+    },
+    save(position: SeriesPosition) {
+      return opened === generation ? set(key, position, db) : Promise.resolve();
+    },
+  };
+}
+
 export interface ReadingPosition {
   edition: string;
   volume: string;
   chapter?: string;
+  archiveId?: string;
   rtl?: boolean;
   page: number;
 }
@@ -115,9 +141,9 @@ export function readingBookmark(key: string) {
   const prefix = "reading/" + key + "/";
   return {
     last: () => get<string>(prefix + "last", db).catch(() => undefined),
-    read: (kind: "scan" | "text" | "manga") =>
+    read: (kind: "scan" | "text" | "manga" | "release") =>
       get<ReadingPosition>(prefix + kind, db).catch(() => undefined),
-    save: (kind: "scan" | "text" | "manga", position: ReadingPosition) =>
+    save: (kind: "scan" | "text" | "manga" | "release", position: ReadingPosition) =>
       opened === generation
         ? setMany(
             [

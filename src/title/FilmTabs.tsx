@@ -50,6 +50,7 @@ export interface FilmTabProps {
   search: string;
   season?: number;
   episode?: number;
+  reveal?: number;
   onEpisode: (season: number, episode?: number) => void;
 }
 

@@ -1,13 +1,15 @@
-import { onCleanup, createSignal, For, Show, useContext } from "solid-js";
+import { onCleanup, createSignal, Show, useContext } from "solid-js";
 import { createFetch } from "../lib/fetching";
 import { latestArt, loadIssues, type Issue } from "../sources/periodicals";
 import { Section } from "../ui/Status";
-import { ReadingRow, ReaderHeader } from "./ReadingParts";
+import { ReadingRow, ReaderHeader, ProviderSearch } from "./ReadingParts";
 import { openExternal } from "../lib/url";
 import { TabPending } from "../ui/Status";
 import { AppContext } from "../app/context";
 import type { Book } from "../media";
 import { joinInfo } from "../lib/text";
+import { useReadingSelection } from "./readingSelection";
+import { ReadingList } from "./Discovery";
 import { WatchMenu } from "./WatchMenu";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
 
@@ -38,6 +40,10 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
   const [reading, setReading] = createSignal(false);
   const address = useTitleAddress();
   const showIssues = () => address.tab() !== "overview";
+  const provider = useReadingSelection(
+    () => props.book,
+    () => "issues",
+  );
   function open(i: number) {
     if (!props.issues[i].pdf) return openExternal(props.issues[i].url);
     setIndex(i);
@@ -57,8 +63,10 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
           <WatchMenu
             item={props.book}
             ids={{}}
-            read={() => open(index())}
-            original={{ name: props.book.author ?? "Publisher", url: issue().url }}
+            read={provider.resume.start}
+            builtin={provider.builtin()}
+            selected={provider.selected()}
+            onSelect={provider.select}
           />
         }
       />
@@ -77,18 +85,28 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
             </a>
           }
         >
-          <ol class="grid gap-2">
-            <For each={props.issues}>
-              {(item, i) => (
-                <ReadingRow
-                  name={item.name}
-                  description={item.description}
-                  art={item.art}
-                  open={() => open(i())}
-                />
-              )}
-            </For>
-          </ol>
+          <ProviderSearch provider={provider.selected()} open={provider.open} />
+          <ReadingList
+            book={props.book}
+            rows={props.issues}
+            resume={provider.resume}
+            openOriginal={(item) =>
+              provider.open(item.name, () => open(props.issues.indexOf(item)))
+            }
+            openArchive={provider.open}
+            search={provider.search}
+            searchName={provider.searchName()}
+          >
+            {(item, activate, chosen) => (
+              <ReadingRow
+                chosen={chosen()}
+                name={item.name}
+                description={item.description}
+                art={item.art}
+                open={activate}
+              />
+            )}
+          </ReadingList>
         </Show>
       </div>
       <dialog

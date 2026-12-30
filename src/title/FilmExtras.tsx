@@ -1,5 +1,5 @@
 // Film tabs past the overview, loaded when one opens.
-import { createMemo, For, Loading, Match, Show, Switch, useContext } from "solid-js";
+import { createEffect, createMemo, For, Loading, Match, Show, Switch, useContext } from "solid-js";
 import { AppContext } from "../app/context";
 import { createFeed } from "../browse/feed";
 import { FeedFooter } from "../browse/FeedFooter";
@@ -133,6 +133,12 @@ function Episodes(props: FilmTabProps) {
                 <EpisodeRow
                   episode={e}
                   chosen={props.episode === e.number}
+                  reveal={
+                    props.episode === e.number ||
+                    (props.episode === undefined && e === episodes()[0])
+                      ? props.reveal
+                      : undefined
+                  }
                   onChoose={() => props.onEpisode(season(), e.number)}
                 />
               )}
@@ -144,9 +150,23 @@ function Episodes(props: FilmTabProps) {
   );
 }
 
-function EpisodeRow(props: { episode: Episode; chosen: boolean; onChoose: () => void }) {
+function EpisodeRow(props: {
+  episode: Episode;
+  chosen: boolean;
+  reveal?: number;
+  onChoose: () => void;
+}) {
+  let row!: HTMLLIElement;
+  createEffect(
+    () => props.reveal,
+    (request) => {
+      if (!request) return;
+      const frame = requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
+      return () => cancelAnimationFrame(frame);
+    },
+  );
   return (
-    <li>
+    <li ref={row} class="scroll-mt-16 scroll-mb-24">
       <button
         type="button"
         aria-pressed={props.chosen ? "true" : "false"}

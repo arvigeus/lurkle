@@ -1,3 +1,4 @@
+import { secure } from "../src/lib/secure";
 import { errorResponse, privateJson, sharedJson, PublicError } from "./respond";
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -65,14 +66,17 @@ export async function handleManga(request: Request) {
         offset: String(offset),
         "order[volume]": "asc",
         "order[chapter]": "asc",
-        includeExternalUrl: "0",
+        includeExternalUrl: "1",
       });
       const feed = await mangaDex<Feed<Chapter>>("manga/" + series + "/feed", query);
-      const chapters = feed.data.flatMap(({ id, attributes: a }) =>
-        a.pages > 0 && !a.externalUrl && a.translatedLanguage === "en" && uuid.test(id)
-          ? [{ id, number: a.chapter, volume: a.volume, title: a.title, count: a.pages }]
-          : [],
-      );
+      const chapters = feed.data.flatMap(({ id, attributes: a }) => {
+        if (a.translatedLanguage !== "en" || !uuid.test(id)) return [];
+        const external = secure(a.externalUrl);
+        if (a.externalUrl ? !external : !(a.pages > 0)) return [];
+        return [
+          { id, number: a.chapter, volume: a.volume, title: a.title, count: a.pages, external },
+        ];
+      });
       return sharedJson({ chapters, more: offset + 500 < Math.min(feed.total, 10000) }, 300);
     }
     if (!title || title.length > 350 || !id || !/^\d{1,12}$/.test(id))

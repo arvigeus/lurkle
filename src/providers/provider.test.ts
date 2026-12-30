@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { matchesSpace, providerSpaceOf, templateValues } from "./title";
+import { episodeTarget, matchesSpace, providerSpaceOf, templateValues } from "./title";
 import example from "../../docs/example-providers.json?raw";
 import { ServiceError } from "../lib/http";
 import { isStale, REFRESH_INTERVAL } from "./list";
@@ -317,4 +317,52 @@ it("keeps manga readers separate from book searches and exposes the AniList ID",
   expect(bookSearchProviders([reader!])).toEqual([]);
   expect(bookSearchProviders([reader!], "manga")).toEqual([reader]);
   expect(bookSearchUrl(reader!, "A & B")).toBe("https://example.org/search?q=A%20%26%20B");
+});
+
+it("defaults to the first compatible episode provider and honors explicit choices", () => {
+  const title = {
+    kind: "title",
+    space: "series",
+    ref: { source: "tmdb", id: 42 },
+    name: "Example",
+  } as const;
+  const base: Provider = {
+    space: "series",
+    mode: "link",
+    name: "First",
+    url: "https://first.example/{tmdbId}/{season}/{episode}",
+  };
+  const alternate = {
+    ...base,
+    name: "Other",
+    url: "https://other.example/{id}/{season}/{episode}",
+  };
+  const anime: Provider = {
+    ...base,
+    space: "anime",
+    url: "https://anime.example/{malId}/{episode}",
+  };
+  const providers = [anime, { ...base, url: "https://missing.example/{imdbId}" }, base, alternate];
+  const position = { season: 2, episode: 9 };
+  expect(episodeTarget(title, {}, position, providers)?.url).toBe("https://first.example/42/2/9");
+  expect(episodeTarget(title, {}, position, providers, alternate)?.url).toBe(
+    "https://other.example/42/2/9",
+  );
+  expect(episodeTarget(title, {}, position, [anime])).toBeUndefined();
+  expect(
+    episodeTarget({ ...title, ref: { source: "imdb", id: "tt1234567" } }, {}, position, providers)
+      ?.url,
+  ).toBe("https://missing.example/tt1234567");
+  const show = { ...title, ref: { source: "anime", id: 13 } } as const;
+  expect(episodeTarget(show, {}, { season: 1, episode: 7 }, providers)?.url).toBe(
+    "https://anime.example/13/7",
+  );
+  const specific: Provider = {
+    ...anime,
+    space: "animeSeries",
+    url: "https://specific.example/{anilistId}/{episode}",
+  };
+  expect(
+    episodeTarget(show, { anilistId: 12 }, { season: 1, episode: 1 }, [specific, anime])?.url,
+  ).toBe("https://specific.example/12/1");
 });

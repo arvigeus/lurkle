@@ -9,6 +9,7 @@ import {
   Show,
   useContext,
 } from "solid-js";
+import { openExternal } from "../lib/url";
 import { archiveBookId } from "../lib/bookIds";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
@@ -28,7 +29,10 @@ import type { Book, Chapter } from "../media";
 import { bookDetails, largeCover, otherEditionIds } from "../sources/openlibrary";
 import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
-import { ReadingRow } from "./ReadingParts";
+import { ReadingRow, ProviderSearch } from "./ReadingParts";
+import { useReadingSelection } from "./readingSelection";
+import { BookmarkList } from "./BookmarkList";
+import { ReadingList } from "./Discovery";
 import { WatchMenu } from "./WatchMenu";
 
 import type { LocalBook } from "../browse/localLibrary";
@@ -48,6 +52,24 @@ export default function BookView(props: { book: Book }) {
   const [retry, setRetry] = createSignal(0);
   const [chapters, setChapters] = createSignal<Chapter[]>();
   const [failed, setFailed] = createSignal(false);
+  const [audioChapter, setAudioChapter] = createSignal<string | null>();
+  createEffect(
+    () => [props.book, app.player.now()] as const,
+    ([book, now]) => {
+      if (archiveBookId(book.id)?.shelf !== "audiobooks") return;
+      if (now?.kind === "track" && now.track.kind === "chapter" && now.track.bookId === book.id) {
+        setAudioChapter(now.track.id);
+        return;
+      }
+      let cancelled = false;
+      void bookPosition(book.id).then((saved) => {
+        if (!cancelled) setAudioChapter(saved?.chapter ?? null);
+      });
+      return () => {
+        cancelled = true;
+      };
+    },
+  );
   let pending: Promise<Chapter[]> | undefined;
   createEffect(
     () => [props.book, retry()] as const,
@@ -104,6 +126,7 @@ export default function BookView(props: { book: Book }) {
   const sources = createMemo(() => readingSources(props.book, ids().gutenbergId));
   const [reading, setReading] = createSignal<{ id: string; selection?: Selection }>();
 
+  const [chapterTotal, setChapterTotal] = createSignal<{ id: string; total?: number }>();
   const details = createFetch(async (signal) => {
     const id = props.book.id;
     if (id.startsWith("appleaudio-"))
@@ -123,9 +146,12 @@ export default function BookView(props: { book: Book }) {
           gallery: [],
         }
       );
-    return id.startsWith("manga-")
-      ? (await import("../sources/anilist")).mangaDetails(id, signal)
-      : bookDetails(id, signal);
+    if (id.startsWith("manga-")) {
+      const data = await (await import("../sources/anilist")).mangaDetails(id, signal);
+      if (!signal.aborted) setChapterTotal({ id, total: data.chapters });
+      return data;
+    }
+    return bookDetails(id, signal);
   });
   const tabs = () => bookTabs(props.book);
   const parts = () =>
@@ -135,6 +161,7 @@ export default function BookView(props: { book: Book }) {
         t === "volumes" ||
         (t === "chapters" && props.book.id.startsWith("manga-")),
     );
+  const provider = useReadingSelection(() => props.book, parts);
   const tab = () => tabs().find((t) => t === address.tab()) ?? tabs()[0];
   return (
     <>
@@ -150,15 +177,16 @@ export default function BookView(props: { book: Book }) {
           <WatchMenu
             item={props.book}
             ids={ids()}
-            original={
-              props.book.id.startsWith("manga-")
-                ? {
-                    name: "MangaDex",
-                    url: "https://mangadex.org/titles?q=" + encodeURIComponent(props.book.name),
-                  }
-                : undefined
+            builtin={parts() ? provider.builtin() : undefined}
+            selected={provider.selected()}
+            onSelect={parts() ? provider.select : undefined}
+            read={
+              parts()
+                ? provider.resume.start
+                : sources().length
+                  ? () => setReading({ id: props.book.id })
+                  : undefined
             }
-            read={sources().length ? () => setReading({ id: props.book.id }) : undefined}
             listen={
               archiveBookId(props.book.id)?.shelf === "audiobooks" ? () => void listen() : undefined
             }
@@ -199,7 +227,14 @@ export default function BookView(props: { book: Book }) {
               >
                 <Show when={chapters()} fallback={<Pending text="Loading chapters…" />}>
                   {(rows) => (
-                    <ul class="grid grid-cols-[minmax(0,1fr)] gap-1">
+                    <BookmarkList
+                      index={
+                        audioChapter() === undefined
+                          ? undefined
+                          : rows().findIndex((row) => row.id === audioChapter())
+                      }
+                      class="grid grid-cols-[minmax(0,1fr)] gap-1"
+                    >
                       <For
                         each={rows()}
                         fallback={
@@ -209,20 +244,52 @@ export default function BookView(props: { book: Book }) {
                           </li>
                         }
                       >
-                        {(chapter) => <TrackRow track={chapter} queue={rows} />}
+                        {(chapter) => (
+                          <TrackRow
+                            track={chapter}
+                            queue={rows}
+                            highlighted={chapter.id === audioChapter()}
+                          />
+                        )}
                       </For>
-                    </ul>
+                    </BookmarkList>
                   )}
                 </Show>
               </Show>
             </Show>
           }
         >
+          <ProviderSearch provider={provider.selected()} open={provider.open} />
           <Section loading={"Loading " + parts() + "…"}>
             <VolumeList
+              readerOpen={reading()?.id === props.book.id}
+              resume={provider.resume}
               source={sources()[0]}
-              bookArt={props.book.art}
-              open={(selection) => setReading({ id: props.book.id, selection })}
+              book={props.book}
+              total={chapterTotal()?.id === props.book.id ? chapterTotal()?.total : undefined}
+              search={provider.search}
+              searchName={provider.searchName()}
+              externalProvider={!!provider.selected()}
+              open={(selection) => {
+                const volume = selection.volumes[selection.index];
+                const read = () => {
+                  if (volume.external) return openExternal(volume.external);
+                  // Only hosted releases can participate in the reader's next/previous navigation.
+                  const volumes = selection.volumes.filter((v) => !v.external);
+                  setReading({
+                    id: props.book.id,
+                    selection: {
+                      edition: selection.edition,
+                      volumes,
+                      index: volumes.indexOf(volume),
+                    },
+                  });
+                };
+                provider.open(
+                  volume.chapter || volume.archiveScan ? volume.name : scanLabel(volume.name),
+                  read,
+                );
+              }}
             />
           </Section>
         </Show>
@@ -233,23 +300,69 @@ export default function BookView(props: { book: Book }) {
 
 type Selection = { edition: string; volumes: Volume[]; index: number };
 function VolumeList(props: {
-  bookArt?: string;
+  readerOpen: boolean;
+  resume: ReturnType<typeof useReadingSelection>["resume"];
+  book: Book;
+  total?: number;
+  search: (part: string) => void;
+  searchName: string;
+  externalProvider: boolean;
   source: ReadingSource;
   open: (selection: Selection) => void;
 }) {
-  const result = createFetch((signal) => loadReading(props.source, signal));
+  const [retry, setRetry] = createSignal(0);
+  const result = createFetch(async (signal) => {
+    retry();
+    try {
+      return { ...(await loadReading(props.source, signal)), error: undefined };
+    } catch (error) {
+      return { error, edition: "", volumes: [] as Volume[] };
+    }
+  });
   return (
-    <ol class="grid gap-2">
-      <For each={result().volumes}>
-        {(volume, index) => (
+    <>
+      <Show when={result().error}>
+        <Problem
+          error={result().error}
+          fallback="Couldn’t load the main list."
+          retry={() => setRetry((n) => n + 1)}
+        />
+      </Show>
+      <ReadingList
+        book={props.book}
+        rows={result().volumes}
+        readerOpen={props.readerOpen}
+        resume={props.resume}
+        total={props.total}
+        search={props.search}
+        searchName={props.searchName}
+        openMerged={(rows, index) =>
+          props.open({
+            edition: result().edition || props.book.id,
+            volumes: rows.map((row) =>
+              "name" in row
+                ? row
+                : {
+                    name: row.title,
+                    archiveScan: row.id,
+                    origin: "https://archive.org/details/" + row.id,
+                    count: 0,
+                  },
+            ),
+            index,
+          })
+        }
+      >
+        {(volume, open, chosen) => (
           <ReadingRow
+            chosen={chosen()}
             name={props.source.kind === "scan" ? scanLabel(volume.name) : volume.name}
-            art={volume.cover ?? props.bookArt}
-            description={volume.description}
-            open={() => props.open({ ...result(), index: index() })}
+            art={volume.cover ?? props.book.art}
+            description={volume.external && props.externalProvider ? undefined : volume.description}
+            open={open}
           />
         )}
-      </For>
-    </ol>
+      </ReadingList>
+    </>
   );
 }

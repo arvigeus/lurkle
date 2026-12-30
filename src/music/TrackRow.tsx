@@ -12,11 +12,15 @@ export const rowClass =
 export const itemClass =
   "flex min-w-0 items-center rounded-[10px] pr-1 hover:bg-white/4 has-[[aria-current=true]]:bg-white/4 max-sm:p-0";
 
-export function TrackRow(props: { track: Playable; queue: () => readonly Playable[] }) {
+export function TrackRow(props: {
+  track: Playable;
+  highlighted?: boolean;
+  queue: () => readonly Playable[];
+}) {
   const app = useContext(AppContext);
   const current = () => app.player.currentKey() === itemKey(props.track);
   return (
-    <li class={itemClass}>
+    <li class={[itemClass, props.highlighted && "bg-accent-soft"]}>
       <button
         type="button"
         class={rowClass}

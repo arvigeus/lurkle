@@ -4,6 +4,7 @@ import Check from "@lucide/solid/icons/check";
 import Glasses from "@lucide/solid/icons/glasses";
 import Play from "@lucide/solid/icons/play";
 import Trash from "@lucide/solid/icons/trash";
+import { duplicatesReader, searchesReadingPart } from "../providers/reading";
 import { AppContext } from "../app/context";
 import { describeError } from "../lib/http";
 import { formText } from "../lib/text";
@@ -27,7 +28,8 @@ type Choice = { provider: Provider; url: string } | { provider: Provider; proble
 export function WatchMenu(props: {
   item: Title | Book;
   ids: Partial<TemplateValues>;
-  original?: { name: string; url: string };
+  builtin?: { name: string; checked: boolean; select: () => void; auto: () => void };
+  watch?: () => void;
   read?: () => void;
   listen?: () => void;
   selected?: Provider;
@@ -41,9 +43,15 @@ export function WatchMenu(props: {
     const values = templateValues(
       props.item,
       props.ids,
-      props.item.space === "series" ? { season: 1, episode: 1 } : {},
+      props.watch ? { season: 1, episode: 1 } : {},
     );
-    const configured = app.settings.providers().filter((p) => matchesSpace(p, space()));
+    const configured = app.settings
+      .providers()
+      .filter(
+        (p) =>
+          matchesSpace(p, space()) &&
+          !(props.builtin && props.item.kind === "book" && duplicatesReader(props.item, p)),
+      );
     const providers = space() === "books" ? readingProviders(configured, values) : configured;
     return providers.map((provider) => {
       try {
@@ -53,6 +61,11 @@ export function WatchMenu(props: {
       }
     });
   });
+  const checked = createMemo(
+    () =>
+      props.selected ??
+      (props.watch ? choices().find((choice) => "url" in choice)?.provider : undefined),
+  );
   const links = () => (props.item.kind === "title" ? app.links.of(props.item) : []);
   const scan = () => props.item.kind === "book" && !!props.item.reader;
 
@@ -62,9 +75,13 @@ export function WatchMenu(props: {
 
   const primary = createMemo(() => {
     const item = props.item;
-    if (item.space === "series") return;
+    if (props.watch) return { name: "Show episodes", run: props.watch };
     if (audio() && props.listen) return { name: "Listen in Lurkle", run: props.listen };
-    if (props.read) return { name: "Read in Lurkle", run: props.read };
+    if (props.read)
+      return {
+        name: props.builtin ? "Start or resume reading" : "Read in Lurkle",
+        run: props.read,
+      };
     if (audio() && item.kind === "book" && item.link) {
       const url = item.link;
       return { name: "Apple Books", run: () => openExternal(url) };
@@ -88,7 +105,7 @@ export function WatchMenu(props: {
       fallback={
         <span class="flex items-center gap-2">
           <Play size={16} />
-          Watch online
+          {props.watch ? "Watch" : "Watch online"}
         </span>
       }
     >
@@ -121,8 +138,29 @@ export function WatchMenu(props: {
               : "Watch options"
         }
       >
-        <Show when={props.original}>
-          {(original) => <MenuItem href={original().url}>{original().name}</MenuItem>}
+        <Show when={props.builtin?.auto}>
+          {(auto) => (
+            <MenuItem onClick={auto()} note="Search only for missing releases">
+              <span class="flex items-center justify-between gap-2">
+                Auto
+                <Show when={!props.selected && !props.builtin?.checked}>
+                  <Check aria-label="Selected" class="shrink-0 text-accent" size={16} />
+                </Show>
+              </span>
+            </MenuItem>
+          )}
+        </Show>
+        <Show when={props.builtin}>
+          {(builtin) => (
+            <MenuItem onClick={builtin().select}>
+              <span class="flex items-center justify-between gap-2">
+                <span class="truncate">{builtin().name}</span>
+                <Show when={builtin().checked}>
+                  <Check aria-label="Selected" class="shrink-0 text-accent" size={16} />
+                </Show>
+              </span>
+            </MenuItem>
+          )}
         </Show>
         <Show
           when={
@@ -138,7 +176,7 @@ export function WatchMenu(props: {
             </MenuItem>
           )}
         </Show>
-        <Show when={props.item.kind === "book" && props.item.reader}>
+        <Show when={!props.builtin && props.item.kind === "book" && props.item.reader}>
           {(reader) => <MenuItem href={reader()}>Internet Archive</MenuItem>}
         </Show>
         <For each={choices()}>
@@ -148,9 +186,13 @@ export function WatchMenu(props: {
               note={
                 "problem" in choice
                   ? choice.problem
-                  : choice.provider.mode !== "link"
-                    ? "Plays here"
-                    : undefined
+                  : props.builtin
+                    ? searchesReadingPart(choice.provider)
+                      ? "Search by title and selection"
+                      : "Title link"
+                    : choice.provider.mode !== "link"
+                      ? "Plays here"
+                      : undefined
               }
               onClick={() => {
                 if ("url" in choice) {
@@ -161,7 +203,7 @@ export function WatchMenu(props: {
             >
               <span class="flex items-center justify-between gap-2">
                 <span class="truncate">{choice.provider.name}</span>
-                <Show when={props.selected && sameProvider(props.selected, choice.provider)}>
+                <Show when={checked() && sameProvider(checked()!, choice.provider)}>
                   <Check aria-label="Selected" class="shrink-0 text-accent" size={16} />
                 </Show>
               </span>
@@ -169,7 +211,7 @@ export function WatchMenu(props: {
           )}
         </For>
         <For each={links()}>{(link) => <LinkItem link={link} />}</For>
-        <Show when={!choices().length && !links().length && !scan() && !props.original}>
+        <Show when={!choices().length && !links().length && !scan() && !props.builtin}>
           <p class="px-3 py-2 text-sm text-muted">
             No {PROVIDER_SPACE_LABEL[space()]} providers yet. Providers are address templates that
             say where titles play.

@@ -14,6 +14,13 @@ export interface Volume {
   image?: (page: number) => string;
   text?: string[];
   chapter?: string;
+  chapterNumber?: number;
+  alternatives?: string[];
+  origin?: string;
+  archiveScan?: string;
+  resumeScan?: string;
+  archiveId?: string;
+  external?: string;
 }
 export function readingSources(book: Book, extra?: string): ReadingSource[] {
   if (/^manga-[1-9]\d*$/.test(book.id))
@@ -192,4 +199,34 @@ export async function loadReading(source: ReadingSource, signal: AbortSignal, pr
     }
   }
   throw new ServiceError("No readable pages were found for this edition.");
+}
+
+// Backward navigation requests page zero until the scan's length is known.
+export function expandArchiveScan(
+  state: { volumes: Volume[]; volume: number; page: number },
+  volumes: Volume[],
+) {
+  const expanded = state.volumes.slice();
+  const target = expanded[state.volume];
+  expanded.splice(
+    state.volume,
+    1,
+    ...volumes.map((scan) => ({
+      ...scan,
+      name: volumes.length === 1 ? target.name : target.name + " · " + scanLabel(scan.name),
+      origin: target.origin,
+      archiveId: target.archiveScan,
+    })),
+  );
+  const saved = target.resumeScan
+    ? expanded.findIndex((v) => v.archiveId === target.archiveScan && v.name === target.resumeScan)
+    : -1;
+  const index =
+    state.page === 0 ? state.volume + volumes.length - 1 : saved >= 0 ? saved : state.volume;
+  const count = expanded[index].count;
+  return {
+    volumes: expanded,
+    volume: index,
+    page: state.page === 0 ? count : Math.min(state.page, count),
+  };
 }

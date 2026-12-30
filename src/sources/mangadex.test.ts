@@ -19,10 +19,18 @@ it("uses the AniList identifier and retries the romanized title, merging release
       return Response.json({ series: query.get("title") === "Rei" ? "match" : null });
     return Response.json(
       query.get("offset") === "0"
-        ? { chapters: [chapter], more: true }
+        ? { chapters: [{ ...chapter, count: 0, external: "https://example.com/1" }], more: true }
         : {
             chapters: [
+              chapter,
               { ...chapter, id: "duplicate" },
+              {
+                ...chapter,
+                id: "link",
+                external: "https://example.com/1a",
+                number: "1.1",
+                count: 0,
+              },
               { ...chapter, number: "1.5", id: "bonus" },
             ],
             more: false,
@@ -32,7 +40,9 @@ it("uses the AniList identifier and retries the romanized title, merging release
   vi.stubGlobal("fetch", fetcher);
   const result = await mangaVolumes("77", "Example", "Rei", signal);
   expect(result.edition).toBe("match");
-  expect(result.volumes.map((v) => v.chapter)).toEqual(["first", "bonus"]);
+  expect(result.volumes.map((v) => v.chapter)).toEqual(["first", "link", "bonus"]);
+  expect(result.volumes[0].external).toBeUndefined();
+  expect(result.volumes[1].external).toBe("https://example.com/1a");
   expect(fetcher).toHaveBeenCalledTimes(4);
 });
 it("uses the assigned chapter host and rejects other domains", async () => {

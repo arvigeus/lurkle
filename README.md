@@ -76,9 +76,11 @@ Playback providers appear under **Watch online** in the order you added
 them. On a movie page, the button opens the first available provider. Use the
 arrow beside it to choose another.
 
-For a series, **Watch online** always opens the list. A check mark shows the
-current provider. Choose one, then pick an episode to start watching.
-The next time you open the series, the first available provider is selected again.
+For Series and Anime Series, **Watch** opens **Episodes** and highlights
+the last episode opened in this browser. Select an episode to play it.
+Browsing seasons leaves the bookmark unchanged. Playback time is not tracked.
+The arrow beside **Watch** lets you choose a provider. The first compatible
+provider is checked by default.
 
 Choose how each provider opens.
 
@@ -155,13 +157,34 @@ uses stable sections, so its page numbers differ from the printed edition.
 Titles without supported public pages keep their external reading options.
 
 Choose **Manga** in the Books heading to browse AniList without an API key.
-Filter by genre, year, score or publication status. **Read** looks up the same
-AniList ID on MangaDex and opens hosted English chapters. Use the chapter
-picker or turn past the end of a chapter to continue. Manga starts in
+Filter by genre, year, score or publication status. The Chapters tab lists
+English releases from MangaDex matched by AniList ID. Hosted copies take
+precedence over links to other sites. External releases open on the linked
+site and are skipped when paging through hosted chapters. Manga starts in
 right-to-left mode. Press Left or swipe right to advance. Use **RTL** to
 switch direction. Lurkle remembers the chapter, page and direction per title
-in this browser. For missing titles and external-only releases, use the
-**Reading options** menu to open another provider.
+in this browser.
+
+For manga, comics and periodicals, **Read** resumes the last release or
+starts at the first available one. The built-in reader restores the page.
+For PDFs and external links Lurkle remembers the release only. The arrow
+beside **Read** opens the provider selector. **Auto** is the default and opens
+known releases directly, including Archive scans and linked releases, and
+searches only for missing entries. Choose a provider to override Auto for
+the current title. Select a search provider
+to search by title or enter a missing number or name above the list, even
+when the original catalog is unavailable.
+
+The list also checks up to 1,000 public Internet Archive text records across
+collections for matching numbered releases and dated magazines. Matches
+appear in the main reading list by number or date. Existing entries take
+precedence when both sources list the same release. Inferred gaps appear in
+sequence with a search label. Tap one to search the selected provider, the
+first compatible alternative, or Internet Archive if no provider can search.
+Page turns skip search rows. For a missing MangaDex page manifest the reader
+tries up to two alternate releases, then an English Archive scan with a
+matching title and unique chapter number. External search sites do not
+report their results to Lurkle.
 
 The **Read** menu includes Open Library and, when available, Internet Archive
 scans, Project Gutenberg and Standard Ebooks. Add external links for other

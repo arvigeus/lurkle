@@ -1,7 +1,13 @@
 import { archiveBookId } from "../lib/bookIds";
 import { appleAudioRef } from "../sources/appleAudiobooks";
 import type { Title, Book } from "../media";
-import type { Provider, ProviderSpace, TemplateValues } from "./provider";
+import {
+  resolveTemplate,
+  sameProvider,
+  type Provider,
+  type ProviderSpace,
+  type TemplateValues,
+} from "./provider";
 
 interface Episode {
   season?: number;
@@ -44,8 +50,8 @@ export function templateValues(
     title: item.name,
     id: item.ref.id,
     series: item.space === "series",
-    imdbId: ids.imdbId ?? item.imdbId,
-    tmdbId: ids.tmdbId ?? item.tmdbId,
+    imdbId: ids.imdbId ?? item.imdbId ?? (item.ref.source === "imdb" ? item.ref.id : undefined),
+    tmdbId: ids.tmdbId ?? item.tmdbId ?? (item.ref.source === "tmdb" ? item.ref.id : undefined),
     malId: item.ref.source === "anime" ? item.ref.id : item.malId,
     anilistId: ids.anilistId ?? item.anilistId,
     season: item.space === "series" ? at.season : undefined,
@@ -58,4 +64,27 @@ export function matchesSpace(p: Provider, space: ProviderSpace) {
     p.space === space ||
     (p.space === "anime" && (space === "animeMovies" || space === "animeSeries"))
   );
+}
+
+export function episodeTarget(
+  title: Title,
+  ids: Partial<TemplateValues>,
+  position: Required<Episode>,
+  providers: Provider[],
+  selected?: Provider,
+) {
+  const values = templateValues(title, ids, position);
+  for (const provider of providers) {
+    if (
+      !matchesSpace(provider, providerSpaceOf(title)) ||
+      (selected && !sameProvider(provider, selected))
+    )
+      continue;
+    try {
+      return { provider, url: resolveTemplate(provider.url, values) };
+    } catch (error) {
+      if (selected) throw error;
+      // Skip templates that need identifiers this title doesn't have.
+    }
+  }
 }

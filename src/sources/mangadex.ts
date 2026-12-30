@@ -1,7 +1,9 @@
+import { secure, siteName } from "../lib/url";
 import { getJson, ServiceError } from "../lib/http";
 import type { Volume } from "./reading";
 
 interface Chapter {
+  external?: string;
   id: string;
   number: string | null;
   volume: string | null;
@@ -31,8 +33,7 @@ export async function mangaVolumes(
     throw new ServiceError(
       "No matching MangaDex title found. Try another provider in Reading options.",
     );
-  const volumes: Volume[] = [];
-  const seen = new Set<string>();
+  const releases = new Map<string, Volume>();
   for (let offset = 0; ; offset += 500) {
     const feed = await lookup<{ chapters: Chapter[]; more: boolean }>(
       { series, offset: String(offset) },
@@ -41,19 +42,31 @@ export async function mangaVolumes(
     for (const chapter of feed.chapters) {
       const { volume, number, title, count, id } = chapter;
       const key = number ? [volume, number].join(":") : id;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const external = secure(chapter.external);
+      if (chapter.external && !external) continue;
+      const previous = releases.get(key);
+      if (previous && !previous.external && !external && previous.chapter !== id) {
+        (previous.alternatives ??= []).push(id);
+      }
+      if (previous && (!previous.external || external)) continue;
       const name =
         [volume && "Vol. " + volume, number && "Ch. " + number, title]
           .filter(Boolean)
           .join(" · ") || "One-shot";
-      volumes.push({ name, count, chapter: id });
+      releases.set(key, {
+        name,
+        count,
+        chapter: id,
+        chapterNumber: number && /^\d+(?:\.\d+)?$/.test(number) ? Number(number) : undefined,
+        ...(external ? { external, description: "Opens on " + siteName(external) } : {}),
+      });
     }
     if (!feed.more) break;
   }
+  const volumes = [...releases.values()];
   if (!volumes.length)
     throw new ServiceError(
-      "No English chapters are hosted on MangaDex for this title. Try Reading options.",
+      "No English chapters are listed on MangaDex for this title. Try Reading options.",
     );
   return { edition: series, volumes };
 }
@@ -74,4 +87,24 @@ export async function chapterPages(chapter: string, signal: AbortSignal) {
   )
     throw new ServiceError("MangaDex didn’t return readable pages.");
   return data.map((file) => baseUrl + "/data/" + hash + "/" + encodeURIComponent(file));
+}
+
+export async function releasePages(chapter: string, alternatives: string[], signal: AbortSignal) {
+  const ids = [...new Set([chapter, ...alternatives])].slice(0, 3);
+  for (const id of ids) {
+    signal.throwIfAborted();
+    try {
+      const pages = await chapterPages(id, signal);
+      return {
+        image: (page: number) => pages[page - 1],
+        count: pages.length,
+        origin: "https://mangadex.org/chapter/" + id,
+      };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof ServiceError && error.status === 429) throw error;
+      if (id === ids.at(-1)) throw error;
+    }
+  }
+  throw new ServiceError("No readable releases.");
 }

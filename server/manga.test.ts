@@ -16,17 +16,24 @@ it("requires an exact AniList link even when titles are alike", async () => {
   expect(await (await lookup("title=A&anilist=46")).json()).toEqual({ series: id });
   expect(await (await lookup("title=A&anilist=47")).json()).toEqual({ series: null });
 });
-it("keeps hosted chapters and drops external-only and empty chapters", async () => {
+it("includes linked English releases and rejects unsafe, empty or non-English entries", async () => {
   const attributes = { pages: 22, translatedLanguage: "en", chapter: "1" };
   const data = [
     attributes,
     { ...attributes, pages: 0 },
-    { ...attributes, externalUrl: "https://example.com" },
+    { ...attributes, pages: 0, chapter: "2", externalUrl: "https://example.com" },
+    { ...attributes, externalUrl: "javascript:void(0)" },
     { ...attributes, translatedLanguage: "es" },
   ].map((attributes) => ({ id, attributes }));
-  vi.stubGlobal("fetch", async () => Response.json({ data, total: 4 }));
+  vi.stubGlobal("fetch", async (url: string) => {
+    expect(new URL(url).searchParams.get("includeExternalUrl")).toBe("1");
+    return Response.json({ data, total: data.length });
+  });
   expect(await (await lookup("series=" + id)).json()).toEqual({
-    chapters: [{ id, count: 22, number: "1" }],
+    chapters: [
+      { id, count: 22, number: "1" },
+      { id, count: 0, number: "2", external: "https://example.com/" },
+    ],
     more: false,
   });
 });

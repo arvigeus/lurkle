@@ -6,8 +6,15 @@ import ZoomIn from "@lucide/solid/icons/zoom-in";
 import ZoomOut from "@lucide/solid/icons/zoom-out";
 
 import type { Book } from "../media";
-import { scanLabel, loadReading, type ReadingSource, type Volume } from "../sources/reading";
-import { chapterPages } from "../sources/mangadex";
+import {
+  expandArchiveScan,
+  scanLabel,
+  loadReading,
+  type ReadingSource,
+  type Volume,
+} from "../sources/reading";
+import { archiveChapter } from "../sources/discovery";
+import { releasePages } from "../sources/mangadex";
 import { readingBookmark } from "../storage";
 import { Pending, Problem } from "../ui/Status";
 
@@ -46,13 +53,14 @@ export default function Reader(props: {
   const rtl = () => doc()?.rtl ?? false;
   const [refresh, setRefresh] = createSignal(0);
   const external = () =>
-    manga()
+    volume()?.origin ??
+    (manga()
       ? volume()?.chapter
         ? "https://mangadex.org/chapter/" + volume()?.chapter
         : "https://mangadex.org/titles?q=" + encodeURIComponent(props.book.name)
       : current().kind === "text"
         ? "https://www.gutenberg.org/ebooks/" + current().id
-        : "https://archive.org/details/" + (doc()?.edition ?? current().id);
+        : "https://archive.org/details/" + (doc()?.edition ?? current().id));
   onSettled(() => dialog.showModal());
 
   createEffect(
@@ -80,6 +88,8 @@ export default function Reader(props: {
         if (signal.aborted) return;
         let found = -1;
         if (result.edition === saved?.edition) {
+          if (saved.archiveId)
+            found = result.volumes.findIndex((v) => v.archiveScan === saved.archiveId);
           if (saved.chapter) found = result.volumes.findIndex((v) => v.chapter === saved.chapter);
           // A translation may be replaced while the chapter itself is still listed.
           if (found < 0) found = result.volumes.findIndex((v) => v.name === saved.volume);
@@ -87,10 +97,19 @@ export default function Reader(props: {
         const volume = props.selection?.index ?? Math.max(0, found);
         const page =
           found === volume && saved && Number.isSafeInteger(saved.page)
-            ? Math.max(1, Math.min(result.volumes[volume].count, saved.page))
+            ? Math.max(1, Math.min(result.volumes[volume].count || saved.page, saved.page))
             : 1;
+        const volumes = result.volumes.slice();
+        if (
+          found === volume &&
+          saved?.archiveId &&
+          volumes[volume].archiveScan === saved.archiveId
+        ) {
+          volumes[volume] = { ...volumes[volume], resumeScan: saved.volume };
+        }
         setDoc({
           ...result,
+          volumes,
           kind: choice.kind,
           volume,
           page,
@@ -106,6 +125,31 @@ export default function Reader(props: {
     },
   );
 
+  // Archive discoveries stay lightweight until the reader reaches them.
+  createEffect(
+    createMemo(() => [volume()?.archiveScan, refresh()] as const, {
+      equals: (a, b) => a[0] === b[0] && a[1] === b[1],
+    }),
+    ([id]) => {
+      if (!id || volume()?.image) return;
+      const controller = new AbortController();
+      void loadReading({ kind: "scan", id }, controller.signal)
+        .then(({ volumes }) => {
+          if (controller.signal.aborted) return;
+          setDoc((state) => {
+            if (!state || state.volumes[state.volume].archiveScan !== id) return state;
+            return { ...state, ...expandArchiveScan(state, volumes) };
+          });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setBroken(true);
+            setLoading(false);
+          }
+        });
+      return () => controller.abort();
+    },
+  );
   // Fetch a fresh delivery host only when the selected chapter changes.
   createEffect(
     createMemo(() => [volume()?.chapter, refresh()] as const, {
@@ -114,17 +158,28 @@ export default function Reader(props: {
     ([chapter]) => {
       if (!chapter) return;
       const controller = new AbortController();
-      void chapterPages(chapter, controller.signal)
-        .then((pages) => {
+      const currentVolume = volume();
+      const number = currentVolume?.chapterNumber;
+      const unique =
+        number !== undefined &&
+        doc()?.volumes.filter((v) => v.chapterNumber === number).length === 1;
+      void releasePages(chapter, currentVolume?.alternatives ?? [], controller.signal)
+        .catch(async (error) => {
+          controller.signal.throwIfAborted();
+          if (unique) {
+            const scan = await archiveChapter(props.book, number, controller.signal);
+            if (scan) return scan;
+          }
+          throw error;
+        })
+        .then((release) => {
           if (controller.signal.aborted) return;
           setDoc((state) => {
             if (!state || state.volumes[state.volume].chapter !== chapter) return state;
             const volumes = state.volumes.map((v) =>
-              v.chapter === chapter
-                ? { ...v, count: pages.length, image: (page: number) => pages[page - 1] }
-                : v,
+              v.chapter === chapter ? { ...v, ...release } : v,
             );
-            return { ...state, volumes, page: Math.min(state.page, pages.length) };
+            return { ...state, volumes, page: Math.min(state.page, release.count) };
           });
         })
         .catch(() => {
@@ -142,6 +197,7 @@ export default function Reader(props: {
         edition: state.edition,
         volume: state.volumes[state.volume].name,
         chapter: state.volumes[state.volume].chapter,
+        archiveId: state.volumes[state.volume].archiveId,
         rtl: state.rtl,
         page: state.page,
       })
@@ -149,20 +205,29 @@ export default function Reader(props: {
   }
   createEffect(doc, (state) => {
     setBroken(false);
-    setLoading(!!state && (!!state.volumes[state.volume].image || state.kind === "manga"));
+    setLoading(
+      !!state &&
+        (!!state.volumes[state.volume].image ||
+          !!state.volumes[state.volume].archiveScan ||
+          state.kind === "manga"),
+    );
     if (!state) return;
     viewport?.scrollTo({ top: 0, left: 0 });
-    save(state);
+    if (!state.volumes[state.volume].archiveScan) save(state);
   });
   function move(to: number, volume = doc()?.volume ?? 0) {
     const state = doc();
     if (!state || !Number.isInteger(to) || !state.volumes[volume]) return;
-    const page = Math.max(1, Math.min(to, state.volumes[volume].count));
+    // Zero requests the final page of an Archive scan whose length is still unknown.
+    const page =
+      !state.volumes[volume].count && to === 0
+        ? 0
+        : Math.max(1, Math.min(to, state.volumes[volume].count));
     if (state.volume !== volume || state.page !== page) setDoc({ ...state, page, volume });
   }
   function step(by: number) {
     const state = doc();
-    if (!state) return;
+    if (!state || !count()) return;
     const target = state.page + by;
     if (target < 1 && state.volume > 0)
       move(state.volumes[state.volume - 1].count, state.volume - 1);
@@ -303,7 +368,7 @@ export default function Reader(props: {
                             fallback="This page couldn’t load. Try another page or open the original."
                             retry={() => {
                               setDoc({ ...state });
-                              if (v.chapter) setRefresh((n) => n + 1);
+                              if (v.chapter || v.archiveScan) setRefresh((n) => n + 1);
                             }}
                           />
                         </div>
@@ -343,7 +408,7 @@ export default function Reader(props: {
             Couldn’t save this page on this device.
           </p>
         </Show>
-        <Show when={doc()}>
+        <Show when={doc() && count() > 0}>
           <footer
             dir={rtl() ? "rtl" : "ltr"}
             class="flex items-center justify-center gap-2 border-t border-line bg-panel px-2 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] max-sm:gap-0"

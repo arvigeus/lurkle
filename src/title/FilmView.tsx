@@ -1,7 +1,7 @@
 import { VideoMenu } from "./VideoMenu";
 // A movie or series page below the back button.
 import { useLocation } from "@solidjs/router";
-import { createMemo, createSignal, For, Loading, Show, useContext } from "solid-js";
+import { createSignal, For, Loading, Show, useContext } from "solid-js";
 import ExternalLink from "@lucide/solid/icons/external-link";
 import { AppContext } from "../app/context";
 import { listSearch } from "../browse/address";
@@ -15,10 +15,11 @@ import { ratingIcon, ratingLink, type Rating } from "../sources/ratings";
 import { loadDetails, loadRatings } from "./details";
 import { FILM_TAB_LABEL, FilmTabContent, filmTabs } from "./FilmTabs";
 import { ACTION_ICON, Backdrop, COLUMN, Hero, Logo, Tabs, useTitleAddress } from "./parts";
-import { resolveTemplate, sameProvider, type Provider } from "../providers/provider";
+import { seriesBookmark, type SeriesPosition } from "../storage";
+import { sameProvider, type Provider } from "../providers/provider";
 import { describeError } from "../lib/http";
 import { WatchMenu } from "./WatchMenu";
-import { matchesSpace, providerSpaceOf, templateValues } from "../providers/title";
+import { episodeTarget } from "../providers/title";
 
 const RATING_ICONS = import.meta.glob<string>("../assets/ratings/*", {
   eager: true,
@@ -43,48 +44,51 @@ export default function FilmView(props: { title: Title }) {
     loadRatings({ title: props.title, details: details(), keys: app.settings.keys() }, signal),
   );
   const [selected, setSelected] = createSignal<Provider>();
-  const selectProvider =
-    props.title.space === "series"
-      ? (p: Provider) => {
-          setSelected(p);
-          address.set({ tab: "episodes" });
-        }
-      : undefined;
+  const series = props.title.space === "series";
+  const bookmark = series ? seriesBookmark(props.title) : undefined;
+  const restored = createFetch(async () => bookmark?.read());
+  const [last, setLast] = createSignal<SeriesPosition>();
+  const position = () => last() ?? restored();
+  const preferred = () => {
+    const p = selected();
+    return p && app.settings.providers().find((candidate) => sameProvider(candidate, p));
+  };
+  function selectProvider(p: Provider) {
+    setSelected(p);
+    address.set({ tab: "episodes" });
+  }
   const ids = () => ({
     imdbId: details().imdbId,
     tmdbId: details().tmdbId,
     anilistId: details().anilistId,
   });
-  const provider = createMemo(() => {
-    if (props.title.space !== "series") return;
-    const values = templateValues(props.title, ids(), { season: 1, episode: 1 });
-    const available = app.settings
-      .providers()
-      .filter((p) => matchesSpace(p, providerSpaceOf(props.title)));
-    const preferred = selected();
-    return (
-      (preferred && available.find((p) => sameProvider(p, preferred))) ||
-      available.find((p) => {
-        try {
-          resolveTemplate(p.url, values);
-          return true;
-        } catch {
-          return false;
-        }
-      })
-    );
-  });
   function chooseEpisode(season: number, episode?: number) {
-    address.set({ season, episode });
-    if (episode === undefined) return;
-    const p = provider();
-    if (!p) return app.notify("Choose a provider in Watch online first.");
+    setReveal(0);
+    if (episode === undefined) {
+      address.set({ season, episode: undefined });
+      return;
+    }
+    const at = { season, episode };
     try {
-      const url = resolveTemplate(p.url, templateValues(props.title, ids(), { season, episode }));
-      app.player.openProvider(props.title.name + " · S" + season + " E" + episode, p, url);
+      const target = episodeTarget(props.title, ids(), at, app.settings.providers(), preferred());
+      if (!target) return app.notify("No compatible provider. Add one in Watch options.");
+      app.player.openProvider(
+        props.title.name + " · S" + season + " E" + episode,
+        target.provider,
+        target.url,
+      );
+      address.set(at);
+      setLast(at);
+      void bookmark?.save(at).catch(() => app.notify("Couldn’t save your episode."));
     } catch (error) {
       app.notify(describeError(error, "Couldn’t play this episode."));
     }
+  }
+  const [reveal, setReveal] = createSignal(0);
+  function showEpisodes() {
+    const saved = position();
+    address.set({ tab: "episodes", season: saved?.season, episode: saved?.episode });
+    setReveal((n) => n + 1);
   }
   const tabs = () => filmTabs(props.title, app.settings.keys());
   const tab = () => tabs().find((t) => t === address.tab()) ?? "overview";
@@ -119,12 +123,23 @@ export default function FilmView(props: { title: Title }) {
         }
         actions={
           <>
-            <Loading fallback={<WatchMenu item={props.title} ids={{}} onSelect={selectProvider} />}>
+            <Loading
+              fallback={
+                series ? (
+                  <button class="btn btn-primary" disabled>
+                    Watch
+                  </button>
+                ) : (
+                  <WatchMenu item={props.title} ids={{}} />
+                )
+              }
+            >
               <WatchMenu
                 item={props.title}
                 ids={ids()}
-                selected={provider()}
-                onSelect={selectProvider}
+                watch={series ? showEpisodes : undefined}
+                selected={preferred()}
+                onSelect={series ? selectProvider : undefined}
               />
               <VideoMenu videos={details().trailers ?? []} />
             </Loading>
@@ -149,7 +164,10 @@ export default function FilmView(props: { title: Title }) {
         tabs={tabs()}
         labels={FILM_TAB_LABEL}
         current={tab()}
-        onChange={(t) => address.set({ tab: t === "overview" ? undefined : t })}
+        onChange={(t) => {
+          setReveal(0);
+          address.set({ tab: t === "overview" ? undefined : t });
+        }}
       />
       <div class={COLUMN}>
         <FilmTabContent
@@ -157,8 +175,13 @@ export default function FilmView(props: { title: Title }) {
           title={props.title}
           details={details}
           search={listSearch(location.search)}
-          season={address.season()}
-          episode={address.episode()}
+          season={address.season() ?? (series ? position()?.season : undefined)}
+          episode={
+            address.season()
+              ? address.episode()
+              : (address.episode() ?? (series ? position()?.episode : undefined))
+          }
+          reveal={reveal()}
           onEpisode={chooseEpisode}
         />
       </div>
