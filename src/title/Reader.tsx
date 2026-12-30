@@ -1,10 +1,10 @@
 import { createMemo, createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import ChevronLeft from "@lucide/solid/icons/chevron-left";
 import ChevronRight from "@lucide/solid/icons/chevron-right";
-import X from "@lucide/solid/icons/x";
+import { ReaderHeader } from "./ReadingParts";
 import ZoomIn from "@lucide/solid/icons/zoom-in";
 import ZoomOut from "@lucide/solid/icons/zoom-out";
-import ExternalLink from "@lucide/solid/icons/external-link";
+
 import type { Book } from "../media";
 import { scanLabel, loadReading, type ReadingSource, type Volume } from "../sources/reading";
 import { chapterPages } from "../sources/mangadex";
@@ -194,8 +194,18 @@ export default function Reader(props: {
       }}
     >
       <div class="flex h-full flex-col">
-        <header class="flex items-center gap-1 border-b border-line bg-panel px-4 pt-[env(safe-area-inset-top)] max-sm:px-2">
-          <h2 class="min-w-0 flex-1 truncate pl-2 font-semibold">{props.book.name}</h2>
+        <ReaderHeader
+          name={props.book.name}
+          part={
+            manga()
+              ? volume()?.name
+              : (doc()?.volumes.length ?? 0) > 1 || props.selection
+                ? scanLabel(volume()?.name ?? "")
+                : undefined
+          }
+          url={external()}
+          close={() => dialog.close()}
+        >
           <Show when={props.sources.length > 1}>
             <select
               aria-label="Edition"
@@ -225,32 +235,7 @@ export default function Reader(props: {
               </button>
             )}
           </Show>
-          <a
-            href={external()}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={manga() ? "Open on MangaDex" : "Open original"}
-            title={manga() ? "Open on MangaDex" : "Open original"}
-            class="icon-btn"
-          >
-            <ExternalLink size={18} />
-          </a>
-          <button
-            class="icon-btn"
-            type="button"
-            aria-label="Close reader"
-            onClick={() => dialog.close()}
-          >
-            <X size={22} />
-          </button>
-        </header>
-        <Show when={(manga() || (doc()?.volumes.length ?? 0) > 1 || props.selection) && volume()}>
-          {(v) => (
-            <p class="truncate px-3 py-2 text-center text-sm text-muted">
-              {manga() ? v().name : scanLabel(v().name)}
-            </p>
-          )}
-        </Show>
+        </ReaderHeader>
         <div
           ref={viewport}
           class="scrollbar-thin relative min-h-0 flex-1 overflow-auto overscroll-contain"

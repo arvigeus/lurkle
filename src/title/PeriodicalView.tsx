@@ -1,8 +1,10 @@
-import { createSignal, For, Show, useContext } from "solid-js";
+import { onCleanup, createSignal, For, Show, useContext } from "solid-js";
 import { createFetch } from "../lib/fetching";
 import { latestArt, loadIssues, type Issue } from "../sources/periodicals";
 import { Section } from "../ui/Status";
-import X from "@lucide/solid/icons/x";
+import { ReadingRow, ReaderHeader } from "./ReadingParts";
+import { openExternal } from "../lib/url";
+import { TabPending } from "../ui/Status";
 import { AppContext } from "../app/context";
 import type { Book } from "../media";
 import { joinInfo } from "../lib/text";
@@ -37,6 +39,7 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
   const address = useTitleAddress();
   const showIssues = () => address.tab() !== "overview";
   function open(i: number) {
+    if (!props.issues[i].pdf) return openExternal(props.issues[i].url);
     setIndex(i);
     setReading(true);
     dialog.showModal();
@@ -54,9 +57,8 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
           <WatchMenu
             item={props.book}
             ids={{}}
-            browse={{ label: "Browse issues", run: () => address.set({ tab: "issues" }) }}
-            read={issue().pdf ? () => open(index()) : undefined}
-            issue={issue()}
+            read={() => open(index())}
+            original={{ name: props.book.author ?? "Publisher", url: issue().url }}
           />
         }
       />
@@ -75,43 +77,18 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
             </a>
           }
         >
-          <ul class="divide-y divide-line">
+          <ol class="grid gap-2">
             <For each={props.issues}>
               {(item, i) => (
-                <li class="flex items-center gap-3 py-2">
-                  <Show when={item.art}>
-                    {(art) => (
-                      <img
-                        src={art()}
-                        alt=""
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        class="h-20 w-14 rounded object-contain"
-                      />
-                    )}
-                  </Show>
-                  <div class="min-w-0 flex-1">
-                    <Show when={item.pdf} fallback={<span>{item.name}</span>}>
-                      <button
-                        class="block w-full py-2 text-left font-semibold hover:text-accent"
-                        onClick={() => open(i())}
-                      >
-                        {item.name} <span class="text-sm text-accent">Read</span>
-                      </button>
-                    </Show>
-                    <a
-                      class="text-sm text-muted hover:text-accent"
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Original issue ↗
-                    </a>
-                  </div>
-                </li>
+                <ReadingRow
+                  name={item.name}
+                  description={item.description}
+                  art={item.art}
+                  open={() => open(i())}
+                />
               )}
             </For>
-          </ul>
+          </ol>
         </Show>
       </div>
       <dialog
@@ -120,39 +97,55 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
         aria-label={props.book.name}
         onClose={() => setReading(false)}
       >
-        <div class="flex items-center gap-2 bg-panel p-2">
-          <span class="truncate">{issue().name}</span>
-          <a
-            class="ml-auto shrink-0 text-sm text-accent"
-            href={issue().url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Original issue ↗
-          </a>
-          <button
-            class="icon-btn shrink-0"
-            aria-label="Close reader"
-            onClick={() => dialog.close()}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <Show
-          when={reading() && issue().pdf}
-          keyed
-          fallback={<p class="p-4">Open the original issue to read it on the publisher’s site.</p>}
-        >
+        <ReaderHeader
+          name={props.book.name}
+          part={issue().name}
+          url={issue().url}
+          close={() => dialog.close()}
+        />
+        <Show when={reading() && issue().pdf} keyed>
           {(pdf) => (
-            <iframe
-              src={pdf}
-              referrerpolicy="no-referrer"
+            <IssueFrame
+              original={issue().url}
+              pdf={pdf}
               title={props.book.name + " · " + issue().name}
-              class="min-h-0 w-full flex-1"
             />
           )}
         </Show>
       </dialog>
     </Show>
+  );
+}
+
+function IssueFrame(props: { original: string; pdf: string; title: string }) {
+  const [loaded, setLoaded] = createSignal(false);
+  const [slow, setSlow] = createSignal(false);
+  const timeout = setTimeout(() => setSlow(true), 12000);
+  onCleanup(() => clearTimeout(timeout));
+  return (
+    <div class="relative min-h-0 flex-1">
+      <iframe
+        src={props.pdf}
+        referrerpolicy="no-referrer"
+        title={props.title}
+        class="size-full"
+        onLoad={() => {
+          clearTimeout(timeout);
+          setLoaded(true);
+        }}
+      />
+      <Show when={!loaded()}>
+        <div class="absolute inset-0 grid place-items-center bg-deep">
+          <div class="grid justify-items-center gap-2">
+            <TabPending label="issue" />
+            <Show when={slow()}>
+              <a href={props.original} class="btn" target="_blank" rel="noopener noreferrer">
+                Open original issue ↗
+              </a>
+            </Show>
+          </div>
+        </div>
+      </Show>
+    </div>
   );
 }

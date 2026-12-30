@@ -37,11 +37,15 @@ it("orders volumes naturally and preserves punctuation in the page URL", () => {
     dir: "/1/items/test",
     files: [
       { name: "Vol. 10_jp2.zip", filecount: "23" },
-      { name: "Vol. 2_jp2.zip", filecount: "54" },
+      { name: "Vol. 2_jp2.zip", filecount: "54", description: "Winter issue" },
       { name: "hidden_jp2.zip", filecount: "21", private: true },
     ],
   });
   expect(volumes.map((v) => v.count)).toEqual([54, 23]);
+  const cover = new URL(volumes[0].cover!);
+  expect(cover.searchParams.get("subPrefix")).toBe("Vol. 2");
+  expect(cover.searchParams.get("page")).toBe("n0_w180.jpg");
+  expect(volumes[0].description).toBe("Winter issue");
   const url = new URL(volumes[0].image!(2));
   expect(url.searchParams.get("subPrefix")).toBe("Vol. 2");
   expect(url.searchParams.get("page")).toMatch(/^n1_/);

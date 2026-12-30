@@ -28,6 +28,7 @@ import type { Book, Chapter } from "../media";
 import { bookDetails, largeCover, otherEditionIds } from "../sources/openlibrary";
 import { BOOK_TAB_LABEL, BookTabContent, bookTabs } from "./BookTabs";
 import { Backdrop, COLUMN, Hero, Tabs, useTitleAddress } from "./parts";
+import { ReadingRow } from "./ReadingParts";
 import { WatchMenu } from "./WatchMenu";
 
 import type { LocalBook } from "../browse/localLibrary";
@@ -149,9 +150,12 @@ export default function BookView(props: { book: Book }) {
           <WatchMenu
             item={props.book}
             ids={ids()}
-            browse={
-              parts()
-                ? { label: "Browse " + parts(), run: () => address.set({ tab: parts() }) }
+            original={
+              props.book.id.startsWith("manga-")
+                ? {
+                    name: "MangaDex",
+                    url: "https://mangadex.org/titles?q=" + encodeURIComponent(props.book.name),
+                  }
                 : undefined
             }
             read={sources().length ? () => setReading({ id: props.book.id }) : undefined}
@@ -217,6 +221,7 @@ export default function BookView(props: { book: Book }) {
           <Section loading={"Loading " + parts() + "…"}>
             <VolumeList
               source={sources()[0]}
+              bookArt={props.book.art}
               open={(selection) => setReading({ id: props.book.id, selection })}
             />
           </Section>
@@ -227,25 +232,24 @@ export default function BookView(props: { book: Book }) {
 }
 
 type Selection = { edition: string; volumes: Volume[]; index: number };
-function VolumeList(props: { source: ReadingSource; open: (selection: Selection) => void }) {
+function VolumeList(props: {
+  bookArt?: string;
+  source: ReadingSource;
+  open: (selection: Selection) => void;
+}) {
   const result = createFetch((signal) => loadReading(props.source, signal));
   return (
-    <ul class="divide-y divide-line">
+    <ol class="grid gap-2">
       <For each={result().volumes}>
         {(volume, index) => (
-          <li>
-            <button
-              class="flex w-full items-center justify-between gap-3 rounded-lg p-3 text-left hover:bg-white/5"
-              onClick={() => props.open({ ...result(), index: index() })}
-            >
-              <span class="min-w-0 wrap-anywhere">
-                {props.source.kind === "scan" ? scanLabel(volume.name) : volume.name}
-              </span>
-              <span class="text-sm text-accent">Read</span>
-            </button>
-          </li>
+          <ReadingRow
+            name={props.source.kind === "scan" ? scanLabel(volume.name) : volume.name}
+            art={volume.cover ?? props.bookArt}
+            description={volume.description}
+            open={() => props.open({ ...result(), index: index() })}
+          />
         )}
       </For>
-    </ul>
+    </ol>
   );
 }

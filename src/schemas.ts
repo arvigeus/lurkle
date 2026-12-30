@@ -287,6 +287,7 @@ export const PeriodicalIssues = v.pipe(
       year: positiveInteger,
       url: httpsUrl,
       pdf: optionalHttps,
+      description: optionalText,
       art: optionalHttps,
     }),
   ),

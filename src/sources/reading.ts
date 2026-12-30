@@ -9,6 +9,8 @@ export type ReadingSource =
 export interface Volume {
   name: string;
   count: number;
+  cover?: string;
+  description?: string;
   image?: (page: number) => string;
   text?: string[];
   chapter?: string;
@@ -32,7 +34,7 @@ export function readingSources(book: Book, extra?: string): ReadingSource[] {
 
 interface Metadata {
   metadata: { imagecount?: string; "access-restricted-item"?: string | boolean };
-  files: { name: string; filecount?: string; private?: string | boolean }[];
+  files: { name: string; description?: string; filecount?: string; private?: string | boolean }[];
   server?: string;
   dir?: string;
 }
@@ -82,8 +84,8 @@ export function scanVolumes(id: string, data: Metadata): Volume[] {
     const count = (scans.length === 1 && imageCount) || positive(file.filecount);
     if (!count) return [];
     const { server, dir } = data;
-    const image = (page: number) => {
-      const path = "n" + (page - 1) + "_w900.jpg";
+    const image = (page: number, width = 900) => {
+      const path = "n" + (page - 1) + "_w" + width + ".jpg";
       if (scans.length === 1) return base + "/page/" + path;
       // The download redirect double-encodes punctuation in multi-volume prefixes.
       if (server && /^[\w.-]+\.archive\.org$/.test(server) && dir?.endsWith("/items/" + id)) {
@@ -96,7 +98,15 @@ export function scanVolumes(id: string, data: Metadata): Volume[] {
       }
       return base + "/" + encodeURIComponent(name) + "/page/" + path;
     };
-    return [{ name, count, image }];
+    return [
+      {
+        name,
+        count,
+        image,
+        cover: image(1, 180),
+        description: typeof file.description === "string" ? file.description : undefined,
+      },
+    ];
   });
 }
 
