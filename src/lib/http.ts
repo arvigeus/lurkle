@@ -1,3 +1,4 @@
+import { pauseDailyApi, retrySeconds, serviceFetch } from "./cooldown";
 // JSON requests to catalogs and services.
 
 /** A failure whose message is written for the person using the app. */
@@ -17,24 +18,50 @@ export class ApiLimitError extends ServiceError {}
 
 // Cloudflare can reject the request before our Worker runs. Only error 1027
 // confirms daily exhaustion. Other edge rules can also return a bare 429.
-async function checkApiLimit(response: Response) {
+async function checkApiLimit(response: Response, url: string) {
   const { status, headers } = response;
-  if (status === 429 && headers.get("X-Lurkle-Limit") === "minute")
-    throw new ApiLimitError("Too many requests. Try again in a minute.", status);
-
+  const limit = headers.get("X-Lurkle-Limit");
+  const seconds = retrySeconds(response);
+  const wait = seconds
+    ? "Try again in " + seconds + (seconds === 1 ? " second." : " seconds.")
+    : "Try again later.";
+  if (status === 429 && limit === "minute")
+    throw new ApiLimitError(
+      "Too many requests. " + (seconds === 60 ? "Try again in a minute." : wait),
+      status,
+    );
+  if (limit === "apple" || limit === "upstream") {
+    const service =
+      limit === "apple"
+        ? url.startsWith("/api/podcasts")
+          ? "Apple Podcasts"
+          : "Apple Books"
+        : "The service";
+    throw new ApiLimitError(
+      service +
+        (status === 429 ? " is temporarily limiting requests. " : " is temporarily unavailable. ") +
+        wait,
+      status,
+    );
+  }
   const body = await response.text().catch(() => "");
   const text = body.replace(/<[^>]+>/g, " ");
   if (
+    limit === "daily" ||
     headers.get("cf-error-code") === "1027" ||
     /(?:error(?:\s+code)?[\s:]*|["'](?:error_)?code["']\s*:\s*["']?)1027\b/i.test(text)
-  )
+  ) {
+    if (limit !== "daily") pauseDailyApi(url);
     throw new ApiLimitError(
       "Lurkle’s daily Cloudflare request limit has been reached. It resets at 00:00 UTC.",
       status,
     );
+  }
   if (status === 429)
     throw new ApiLimitError(
-      "Requests are temporarily limited. Try again later. If the daily limit was reached, it resets at 00:00 UTC.",
+      "Requests are temporarily limited. " +
+        wait +
+        " If the daily limit was reached, it resets at 00:00 UTC.",
       status,
     );
 }
@@ -78,7 +105,7 @@ export async function request(url: string, options: RequestOptions = {}): Promis
   const { signal, timeout, secret, revalidate, method = "GET", headers, body } = options;
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await serviceFetch(url, {
       method,
       headers,
       body,
@@ -91,7 +118,16 @@ export async function request(url: string, options: RequestOptions = {}): Promis
     if (isAbort(error)) throw error;
     throw new ServiceError("Couldn’t reach " + serviceName(url) + ".");
   }
-  if (!response.ok && /^\/api\/(music|mal)(?:\?|$)/.test(url)) await checkApiLimit(response);
+  if (!response.ok && url.startsWith("/api/")) await checkApiLimit(response, url);
+  const seconds = retrySeconds(response);
+  if (seconds) {
+    throw new ServiceError(
+      serviceName(url) + " is temporarily unavailable. Try again in " + seconds + " seconds.",
+      response.status,
+    );
+  }
+  if (response.status === 502 && url.startsWith("/api/audiobooks?"))
+    throw new ServiceError("Couldn’t load the Apple Books catalog. Try again later.", 502);
   if (!response.ok)
     throw new ServiceError(
       response.status === 401 || response.status === 403

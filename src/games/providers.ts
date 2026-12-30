@@ -1,3 +1,4 @@
+import { serviceFetch } from "../lib/cooldown";
 import { ServiceError } from "../lib/http";
 import { isRomM, resolveTemplate, type Provider } from "../providers/provider";
 import type { Game } from "./catalog";
@@ -44,7 +45,7 @@ export function gameAddress(provider: Provider, game: Game, igdbUrl?: string, ye
 export async function resolveRomM(base: string, game: Game, signal: AbortSignal) {
   const endpoint = base + "/api/roms";
   const lookup = (query: string) =>
-    fetch(endpoint + "/by-hash?" + query, {
+    serviceFetch(endpoint + "/by-hash?" + query, {
       credentials: "include",
       signal,
       referrerPolicy: "no-referrer",
@@ -77,7 +78,7 @@ export async function resolveRomM(base: string, game: Game, signal: AbortSignal)
 
 const limit = 1024 ** 3;
 export async function downloadRom(url: string, game: Game, romm: boolean, signal: AbortSignal) {
-  const response = await fetch(url, {
+  const response = await serviceFetch(url, {
     signal,
     credentials: romm ? "include" : "omit",
     referrerPolicy: "no-referrer",

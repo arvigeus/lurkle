@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 // An anonymous client for InnerTube, the private JSON API behind
 // music.youtube.com. Google neither documents nor guarantees it, so everything
 // that depends on its response layout stays in this file.
@@ -80,7 +81,7 @@ let webClient: { expires: number; value: WebClient } | undefined;
 async function clientConfig(refresh = false): Promise<WebClient> {
   if (!refresh && webClient && webClient.expires > Date.now()) return webClient.value;
 
-  const response = await fetch(ORIGIN, {
+  const response = await upstreamFetch(ORIGIN, {
     headers: { "User-Agent": userAgent },
     signal: AbortSignal.timeout(8000),
   });
@@ -99,7 +100,7 @@ async function innertube(endpoint: string, body: object, region: string): Promis
   async function send(client: WebClient) {
     const params = new URLSearchParams({ prettyPrint: "false" });
     if (client.key) params.set("key", client.key);
-    return fetch(`${ORIGIN}/youtubei/v1/${endpoint}?${params.toString()}`, {
+    return upstreamFetch(`${ORIGIN}/youtubei/v1/${endpoint}?${params.toString()}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

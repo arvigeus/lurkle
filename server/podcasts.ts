@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 import { chartRows, type ChartEntry } from "../src/lib/appleChart";
 import { errorResponse, privateJson, sharedJson } from "./respond";
 
@@ -20,12 +21,8 @@ export async function handlePodcasts(request: Request) {
         new URLSearchParams({ term, media: "podcast", entity: "podcast", country, limit: "50" })
       : `https://itunes.apple.com/${country.toLowerCase()}/rss/toppodcasts/limit=50/json`;
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    if (!response.ok)
-      return privateJson(
-        { error: "Podcast directory unavailable." },
-        response.status === 429 ? 429 : 502,
-      );
+    const response = await upstreamFetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) return privateJson({ error: "Podcast directory unavailable." }, 502);
     const data = await response.json<{ feed?: { entry: ChartEntry[] }; results?: unknown[] }>();
     const rows = data.feed ? chartRows(data.feed.entry) : data.results;
     if (!Array.isArray(rows)) throw new Error("Missing results");

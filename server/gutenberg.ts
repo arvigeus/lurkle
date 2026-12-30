@@ -1,10 +1,11 @@
+import { upstreamFetch } from "./upstream";
 import { errorResponse, privateJson } from "./respond";
 
 export async function handleGutenberg(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !/^\d{1,7}$/.test(id)) return privateJson({ error: "Invalid book ID." }, 400);
   try {
-    const response = await fetch(
+    const response = await upstreamFetch(
       "https://www.gutenberg.org/cache/epub/" + id + "/pg" + id + ".txt",
       { signal: AbortSignal.timeout(15000), redirect: "manual" },
     );

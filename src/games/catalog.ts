@@ -1,3 +1,4 @@
+import { serviceFetch } from "../lib/cooldown";
 import { createSignal } from "solid-js";
 import { joinInfo } from "../lib/text";
 import { secure } from "../lib/url";
@@ -67,7 +68,7 @@ const catalogs = new Map<string, Map<string, Game>>();
 export async function loadCatalog(system: System) {
   const cached = catalogs.get(system.name);
   if (cached) return cached;
-  const result = await fetch(
+  const result = await serviceFetch(
     "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/" +
       platform(system) +
       ".dat",
@@ -170,7 +171,7 @@ export async function loadDetails(system: System, crc: string) {
         ".dat";
       let index = indexes.get(url);
       if (!index) {
-        index = fetch(url, { signal: AbortSignal.timeout(8000) })
+        index = serviceFetch(url, { signal: AbortSignal.timeout(8000) })
           .then(async (response) => {
             if (!response.ok) throw new Error("Unavailable game metadata");
             return parseField(await response.text(), field);

@@ -9,6 +9,7 @@ import {
   Show,
   useContext,
 } from "solid-js";
+import { ServiceError } from "../lib/http";
 import { openExternal } from "../lib/url";
 import { archiveBookId } from "../lib/bookIds";
 import { createFetch } from "../lib/fetching";
@@ -131,7 +132,20 @@ export default function BookView(props: { book: Book }) {
     const id = props.book.id;
     if (id.startsWith("appleaudio-"))
       return (
-        (await (await import("../sources/appleAudiobooks")).appleAudioDetails(id, signal)) ?? {
+        (await (
+          await import("../sources/appleAudiobooks")
+        )
+          .appleAudioDetails(id, signal)
+          .catch((error) => {
+            if (
+              signal.aborted ||
+              !(error instanceof ServiceError) ||
+              (error.status !== 503 && error.status !== 502 && error.status !== 429)
+            )
+              throw error;
+            app.notify(error.message);
+            return undefined;
+          })) ?? {
           overview: undefined,
           genres: undefined,
           gallery: [],

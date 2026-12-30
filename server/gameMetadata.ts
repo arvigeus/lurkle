@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 import { privateJson } from "./respond";
 
 // Only public HTTPS names on the default port, including after redirects.
@@ -24,11 +25,15 @@ export async function gameMetadata(request: Request) {
   const signal = AbortSignal.timeout(4000);
   try {
     for (let i = 0; i < 4 && url; i++) {
-      const page = await fetch(url, {
-        redirect: "manual",
-        signal,
-        headers: { Accept: "text/html" },
-      });
+      const page = await upstreamFetch(
+        url,
+        {
+          redirect: "manual",
+          signal,
+          headers: { Accept: "text/html" },
+        },
+        "preview:",
+      );
       if (page.status >= 300 && page.status < 400) {
         await page.body?.cancel();
         url = publicAddress(page.headers.get("location"), url);
@@ -103,7 +108,7 @@ async function preview(page: Response, base: URL, signal: AbortSignal) {
 }
 
 async function manifestArtwork(url: URL, signal: AbortSignal) {
-  const response = await fetch(url, { signal, redirect: "manual" });
+  const response = await upstreamFetch(url, { signal, redirect: "manual" }, "preview:");
   if (!response.ok || !response.body) return;
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

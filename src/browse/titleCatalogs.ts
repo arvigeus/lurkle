@@ -183,6 +183,7 @@ export async function browseTitles(
       signal,
       region,
       s.searchBy,
+      notify,
     );
   if (space === "books" && s.shelf === "periodicals") {
     const source = filters.periodicalSource;

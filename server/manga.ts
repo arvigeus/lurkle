@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 import { secure } from "../src/lib/secure";
 import { errorResponse, privateJson, sharedJson, PublicError } from "./respond";
 
@@ -22,15 +23,11 @@ interface Feed<T> {
   total: number;
 }
 async function mangaDex<T>(path: string, params: URLSearchParams) {
-  const result = await fetch("https://api.mangadex.org/" + path + "?" + params, {
+  const result = await upstreamFetch("https://api.mangadex.org/" + path + "?" + params, {
     headers: { "User-Agent": "Lurkle/1.0 (https://github.com/arvigeus/lurkle)" },
     signal: AbortSignal.timeout(15000),
   });
-  if (!result.ok)
-    throw new PublicError(
-      result.status === 429 ? 429 : 502,
-      "MangaDex couldn’t load this request.",
-    );
+  if (!result.ok) throw new PublicError(502, "MangaDex couldn’t load this request.");
   return result.json<T>();
 }
 

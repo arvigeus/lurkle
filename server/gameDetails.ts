@@ -1,5 +1,6 @@
+import { upstreamFetch } from "./upstream";
 import type { Enrichment } from "../src/games/enrichmentTypes";
-import { privateJson } from "./respond";
+import { errorResponse, privateJson } from "./respond";
 
 // Workers reject redirect "error" without a compatibility flag. Manual mode
 // exposes 3xx as non-OK, so we never forward credentials to a redirect.
@@ -37,7 +38,7 @@ async function access(client: string, secret: string, signal: AbortSignal) {
   );
   const fingerprint = Array.from(new Uint8Array(digest)).join(",");
   if (token?.fingerprint === fingerprint && token.expires > Date.now()) return token.value;
-  const response = await fetch("https://id.twitch.tv/oauth2/token", {
+  const response = await upstreamFetch("https://id.twitch.tv/oauth2/token", {
     method: "POST",
     signal,
     redirect: "manual",
@@ -63,7 +64,7 @@ async function igdb(
   signal: AbortSignal,
 ): Promise<Enrichment> {
   const bearer = await access(client, secret, signal);
-  const response = await fetch("https://api.igdb.com/v4/games", {
+  const response = await upstreamFetch("https://api.igdb.com/v4/games", {
     method: "POST",
     signal,
     redirect: "manual",
@@ -123,7 +124,7 @@ async function igdb(
 }
 
 async function lookup(path: string, signal: AbortSignal) {
-  const response = await fetch("https://hasheous.org/api/v1/Lookup/ByHash/" + path, {
+  const response = await upstreamFetch("https://hasheous.org/api/v1/Lookup/ByHash/" + path, {
     signal,
     redirect: "manual",
   });
@@ -175,7 +176,7 @@ export async function gameDetails(request: Request) {
       });
     }
     return privateJson(result);
-  } catch {
-    return privateJson({}, 502);
+  } catch (error) {
+    return errorResponse(error, "Game details");
   }
 }

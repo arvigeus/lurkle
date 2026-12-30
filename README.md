@@ -443,6 +443,12 @@ directory usable if either guide is unavailable.
 [the design notes](docs/decisions.md) explain why. See [performance](docs/performance.md)
 for a comparison with the old app.
 
+### Service cooldowns
+
+For new integrations, use `request` or `getJson` in the browser (`serviceFetch` for raw responses) and `upstreamFetch` in the Worker. These helpers honor visible `Retry-After` delays and HTTP dates on errors. A 429 without a usable delay defaults to one minute. Requests during the wait fail locally without being queued or replayed.
+
+Each page and Worker instance remembers its own cooldowns in memory. Apple audiobooks and podcasts share the same upstream limit. Lurkle’s minute limits apply per route, and a confirmed Cloudflare daily limit pauses all Worker API routes until midnight UTC.
+
 ## Privacy
 
 - Settings, keys and favorites are stored unencrypted in your browser.

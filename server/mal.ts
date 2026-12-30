@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 // POST /api/mal: MyAnimeList rejects the browser preflight for X-MAL-CLIENT-ID,
 // so this forwards a fixed set of public anime lookups. It never takes a URL from
 // the caller, and it neither logs, caches nor stores the client ID.
@@ -64,7 +65,7 @@ export async function handleMal(request: Request): Promise<Response> {
       throw new PublicError(400, "Send a JSON object.");
     }
     const client = readClient(input);
-    const response = await fetch("https://api.myanimelist.net/v2/" + malPath(input), {
+    const response = await upstreamFetch("https://api.myanimelist.net/v2/" + malPath(input), {
       headers: { "X-MAL-CLIENT-ID": client },
       // Never followed, so the client ID can't travel to another host.
       redirect: "manual",

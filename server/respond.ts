@@ -1,3 +1,4 @@
+import { UpstreamLimit } from "./upstream";
 // Responses shared by the handlers in this folder.
 
 /** An error whose message is written for the person using the app. */
@@ -22,6 +23,12 @@ export function sharedJson(body: unknown, seconds: number): Response {
 }
 
 export function errorResponse(error: unknown, service: string): Response {
+  if (error instanceof UpstreamLimit) {
+    const response = privateJson({ error: service + " is temporarily unavailable." }, error.status);
+    response.headers.set("Retry-After", String(error.seconds));
+    response.headers.set("X-Lurkle-Limit", error.source);
+    return response;
+  }
   if (error instanceof PublicError) return privateJson({ error: error.message }, error.status);
   // The message stays out of the reply: it may carry details of the upstream request.
   console.error(service + " lookup failed:", error instanceof Error ? error.name : typeof error);

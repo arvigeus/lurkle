@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 import { errorResponse, privateJson } from "./respond";
 
 // XMLTV publishers don't send CORS headers. Relay only these public archives,
@@ -16,7 +17,7 @@ export async function handleGuide(request: Request, waitUntil: (work: Promise<un
     const cache = caches.default;
     const cached = await cache.match(key);
     if (cached) return cached;
-    const upstream = await fetch(guides[source], {
+    const upstream = await upstreamFetch(guides[source], {
       redirect: "manual",
       signal: AbortSignal.timeout(30000),
     });

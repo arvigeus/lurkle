@@ -1,3 +1,4 @@
+import { upstreamFetch } from "./upstream";
 import { chartRows, type ChartEntry } from "../src/lib/appleChart";
 import { errorResponse, privateJson, sharedJson } from "./respond";
 
@@ -41,17 +42,13 @@ export async function handleAudiobooks(request: Request) {
     if (by) query.set("attribute", by === "author" ? "authorTerm" : "titleTerm");
   }
   try {
-    const response = await fetch(
+    const response = await upstreamFetch(
       chart
         ? `https://itunes.apple.com/${country.toLowerCase()}/rss/topaudiobooks/limit=50/json`
         : "https://itunes.apple.com/" + (id ? "lookup?" : "search?") + query,
       { signal: AbortSignal.timeout(12000) },
     );
-    if (!response.ok)
-      return privateJson(
-        { error: "Audiobook catalog unavailable." },
-        response.status === 429 ? 429 : 502,
-      );
+    if (!response.ok) return privateJson({ error: "Audiobook catalog unavailable." }, 502);
     if (chart) {
       const data = await response.json<{ feed?: { entry?: ChartEntry[] } }>();
       if (!data.feed) throw new Error("Missing chart");
@@ -85,7 +82,7 @@ export async function handleAudiobooks(request: Request) {
         },
       ];
     });
-    return privateJson(rows);
+    return id ? sharedJson(rows, 3600) : privateJson(rows);
   } catch (error) {
     return errorResponse(error, "Audiobook catalog");
   }

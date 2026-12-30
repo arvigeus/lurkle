@@ -1,9 +1,15 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { handlePodcasts } from "./podcasts";
+import { clearCooldowns } from "../src/lib/cooldown";
 import { handleAudiobooks } from "./audiobooks";
 
 const request = (query: string) =>
   handleAudiobooks(new Request("https://example.com/api/audiobooks?" + query));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearCooldowns();
+  vi.useRealTimers();
+});
 
 it("validates the catalog request before contacting Apple", async () => {
   const fetcher = vi.fn();
@@ -64,4 +70,24 @@ it("reads regional charts and accepts a storefront with no chart", async () => {
     { id: 55, name: "Example", date: "2025-05-01" },
   ]);
   expect((await request("chart=1&q=anything")).status).toBe(400);
+});
+it("marks upstream Apple throttling and preserves the requested wait", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "35" } }))
+    .mockResolvedValueOnce(Response.json({ results: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  const result = await request("q=example");
+  expect(result.status).toBe(429);
+  expect(result.headers.get("X-Lurkle-Limit")).toBe("apple");
+  expect(result.headers.get("Retry-After")).toBe("35");
+  expect(result.headers.get("Cache-Control")).toContain("no-store");
+  vi.advanceTimersByTime(10000);
+  const podcasts = () => handlePodcasts(new Request("https://example.org/api/podcasts?q=test"));
+  expect((await podcasts()).headers.get("Retry-After")).toBe("25");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(25000);
+  expect((await podcasts()).status).toBe(200);
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });

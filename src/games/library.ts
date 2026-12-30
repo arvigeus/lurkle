@@ -1,3 +1,4 @@
+import { serviceFetch } from "../lib/cooldown";
 import { thumbnail } from "./catalog";
 import { createStore, promisifyRequest, set, values } from "idb-keyval";
 import { createSignal } from "solid-js";
@@ -77,7 +78,7 @@ export async function webMetadata(
   try {
     const url = new URL(address);
     url.hash = "";
-    const response = await fetch("/api/game-metadata", {
+    const response = await serviceFetch("/api/game-metadata", {
       method: "POST",
       headers: { "X-Game-URL": url.href },
       signal: AbortSignal.timeout(5000),
