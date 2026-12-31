@@ -6,7 +6,7 @@ import { ServiceError } from "../lib/http";
 import { secure, siteName } from "../lib/url";
 import { itemKey, type Title } from "../media";
 import type { TitleLink as TitleLinkSchema } from "../schemas";
-import { save } from "../storage";
+import { save, type SeriesPosition } from "../storage";
 
 export type TitleLink = v.InferOutput<typeof TitleLinkSchema>;
 
@@ -29,10 +29,11 @@ export function belongsTo(link: TitleLink, title: Title): boolean {
 }
 
 /** A new link for a title, or an error that says what to fix. */
-export function newLink(title: Title, address: string, name = ""): TitleLink {
+export function newLink(title: Title, address: string, name = "", at?: SeriesPosition): TitleLink {
   const url = secure(address.trim());
   if (!url) throw new ServiceError("Paste an HTTPS address, such as a YouTube link.");
   return {
+    ...(at && { season: at.season, episode: at.episode }),
     key: itemKey(title),
     space: title.space,
     title: title.name,
@@ -42,6 +43,10 @@ export function newLink(title: Title, address: string, name = ""): TitleLink {
     name: name.trim() || siteName(url),
     url,
   };
+}
+
+function sameScope(link: TitleLink, at?: Partial<SeriesPosition>) {
+  return link.season === at?.season && link.episode === at?.episode;
 }
 
 export type Links = ReturnType<typeof createLinks>;
@@ -54,19 +59,23 @@ export function createLinks(initial: TitleLink[], subscribed: () => TitleLink[] 
   }
   return {
     all,
-    /** Links of a title, oldest first. */
     remote: (link: TitleLink) => !all().includes(link),
-    of: (title: Title) => {
+    /** Omit the position for links to the whole title. */
+    of: (title: Title, at?: SeriesPosition) => {
       const seen = new Set<string>();
       return [...all(), ...subscribed()].filter((link) => {
-        if (!belongsTo(link, title) || seen.has(link.url)) return false;
+        if (!sameScope(link, at) || !belongsTo(link, title) || seen.has(link.url)) return false;
         seen.add(link.url);
         return true;
       });
     },
     async add(title: Title, link: TitleLink) {
-      if (all().some((x) => belongsTo(x, title) && x.url === link.url))
-        throw new ServiceError("This title already has that link.");
+      if (all().some((x) => sameScope(x, link) && belongsTo(x, title) && x.url === link.url))
+        throw new ServiceError(
+          link.episode === undefined
+            ? "This title already has that link."
+            : "This episode already has that link.",
+        );
       await store([...all(), link]);
     },
     remove: (link: TitleLink) => store(all().filter((x) => x !== link)),

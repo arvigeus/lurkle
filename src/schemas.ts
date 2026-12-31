@@ -204,18 +204,27 @@ export const Favorite = v.variant("kind", [
   Concert,
 ]);
 
-export const TitleLink = v.object({
-  /** Key of the title in its catalog, from `itemKey`. */
-  key: text,
-  space: v.picklist(["movies", "series"]),
-  /** For people reading an exported file. */
-  title: text,
-  imdbId: optionalText,
-  tmdbId: optionalNumber,
-  malId: optionalNumber,
-  name: text,
-  url: httpsUrl,
-});
+export const TitleLink = v.pipe(
+  v.object({
+    /** Key of the title in its catalog, from `itemKey`. */
+    key: text,
+    space: v.picklist(["movies", "series"]),
+    /** For people reading an exported file. */
+    title: text,
+    imdbId: optionalText,
+    tmdbId: optionalNumber,
+    malId: optionalNumber,
+    name: text,
+    url: httpsUrl,
+    season: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+    episode: v.optional(positiveInteger),
+  }),
+  v.check(
+    ({ space, season, episode }) =>
+      (season === undefined && episode === undefined) ||
+      (space === "series" && season !== undefined && episode !== undefined),
+  ),
+);
 
 export const Provider = v.pipe(
   v.object({

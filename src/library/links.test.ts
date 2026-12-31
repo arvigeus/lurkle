@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Title } from "../media";
-import { belongsTo, newLink } from "./links";
+import * as v from "valibot";
+import { TitleLink } from "../schemas";
+import { belongsTo, createLinks, newLink } from "./links";
 
 const matrix: Title = {
   kind: "title",
@@ -39,4 +41,30 @@ describe("title links", () => {
       expect(() => newLink(matrix, address)).toThrow(/HTTPS/);
     },
   );
+});
+
+describe("series links", () => {
+  const series: Title = { ...matrix, space: "series" };
+  const url = "https://example.org/watch";
+  const at = { season: 2, episode: 4 };
+  const whole = newLink(series, url);
+  const single = newLink(series, url, "Local", at);
+
+  it("keeps the same URL separate across episodes and the whole series", async () => {
+    const other = newLink(series, url, "Other season", { ...at, season: 1 });
+    const links = createLinks([whole, single], () => [other, { ...single, name: "Remote" }]);
+    expect(links.of(series)).toEqual([whole]);
+    expect(links.of(series, at)).toEqual([single]);
+    expect(links.of(series, { ...at, season: 1 })).toEqual([other]);
+    expect(links.of(series, { ...at, episode: 5 })).toEqual([]);
+    await expect(links.add(series, single)).rejects.toThrow(/episode already/);
+  });
+
+  it("preserves old links and validates episode positions on import", () => {
+    expect(v.parse(TitleLink, whole)).toEqual(whole);
+    expect(v.parse(TitleLink, single)).toEqual({ ...whole, ...at, name: "Local" });
+    expect(v.is(TitleLink, { ...whole, episode: 4 })).toBe(false);
+    expect(v.is(TitleLink, { ...whole, season: 2 })).toBe(false);
+    expect(v.is(TitleLink, { ...single, space: "movies" })).toBe(false);
+  });
 });

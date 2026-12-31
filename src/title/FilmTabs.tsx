@@ -51,7 +51,7 @@ export interface FilmTabProps {
   season?: number;
   episode?: number;
   reveal?: number;
-  onEpisode: (season: number, episode?: number) => void;
+  onEpisode: (season: number, episode?: number, url?: string) => void;
 }
 
 // Tabs past the overview load on first use.

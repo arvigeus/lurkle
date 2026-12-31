@@ -12,6 +12,7 @@ import { openSubtitles, type Service } from "../sources/services";
 import type { Episode, Person } from "../sources/types";
 import { Art } from "../ui/Art";
 import { Section, TabPending } from "../ui/Status";
+import { EpisodeLinks } from "./WatchMenu";
 import { People } from "./Credits";
 import { loadEpisodes, loadServices } from "./details";
 import type { FilmExtraProps, FilmTabProps } from "./FilmTabs";
@@ -131,6 +132,8 @@ function Episodes(props: FilmTabProps) {
             <For each={episodes()}>
               {(e) => (
                 <EpisodeRow
+                  title={props.title}
+                  season={season()}
                   episode={e}
                   chosen={props.episode === e.number}
                   reveal={
@@ -139,7 +142,7 @@ function Episodes(props: FilmTabProps) {
                       ? props.reveal
                       : undefined
                   }
-                  onChoose={() => props.onEpisode(season(), e.number)}
+                  onChoose={(url) => props.onEpisode(season(), e.number, url)}
                 />
               )}
             </For>
@@ -151,10 +154,12 @@ function Episodes(props: FilmTabProps) {
 }
 
 function EpisodeRow(props: {
+  title: FilmTabProps["title"];
+  season: number;
   episode: Episode;
   chosen: boolean;
   reveal?: number;
-  onChoose: () => void;
+  onChoose: (url?: string) => void;
 }) {
   let row!: HTMLLIElement;
   createEffect(
@@ -166,16 +171,14 @@ function EpisodeRow(props: {
     },
   );
   return (
-    <li ref={row} class="scroll-mt-16 scroll-mb-24">
+    <li ref={row} class="flex items-start scroll-mt-16 scroll-mb-24">
       <button
         type="button"
         aria-pressed={props.chosen ? "true" : "false"}
         onClick={() => props.onChoose()}
-        class="flex w-full items-start gap-4 rounded-xl p-2 text-left hover:bg-white/5 aria-pressed:bg-accent-soft"
+        class="flex min-w-0 flex-1 items-start gap-4 rounded-xl p-2 text-left hover:bg-white/5 aria-pressed:bg-accent-soft"
       >
-        <Show when={props.episode.art}>
-          <Art src={props.episode.art} name="" class="aspect-video w-40 max-sm:w-28" />
-        </Show>
+        <Art src={props.episode.art} name="" class="aspect-video w-40 max-sm:w-28" />
         <span class="min-w-0 flex-1">
           <span class="block font-semibold">
             {props.episode.number}. {props.episode.name ?? "Episode " + props.episode.number}
@@ -186,6 +189,12 @@ function EpisodeRow(props: {
           </Show>
         </span>
       </button>
+      <EpisodeLinks
+        title={props.title}
+        at={{ season: props.season, episode: props.episode.number }}
+        name={props.episode.name}
+        onOpen={props.onChoose}
+      />
     </li>
   );
 }

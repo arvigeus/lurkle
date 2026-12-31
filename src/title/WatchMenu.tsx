@@ -1,5 +1,7 @@
 // "Watch" or "Read": the person's providers and links for one title, in one menu.
 import { createMemo, createSignal, For, Show, useContext } from "solid-js";
+import Ellipsis from "@lucide/solid/icons/ellipsis";
+import type { SeriesPosition } from "../storage";
 import Check from "@lucide/solid/icons/check";
 import Glasses from "@lucide/solid/icons/glasses";
 import Play from "@lucide/solid/icons/play";
@@ -20,7 +22,7 @@ import {
   type TemplateValues,
 } from "../providers/provider";
 import { Dialog } from "../ui/Dialog";
-import { MenuItem, SplitMenu } from "../ui/Menu";
+import { Menu, MenuItem, SplitMenu } from "../ui/Menu";
 
 import { matchesSpace, providerSpaceOf, templateValues } from "../providers/title";
 type Choice = { provider: Provider; url: string } | { provider: Provider; problem: string };
@@ -219,7 +221,9 @@ export function WatchMenu(props: {
         </Show>
         <div class="my-1 border-t border-line" />
         <Show when={props.item.kind === "title"}>
-          <MenuItem onClick={() => setAdding(true)}>Add a link for this title…</MenuItem>
+          <MenuItem onClick={() => setAdding(true)}>
+            {props.watch ? "Add a series link…" : "Add a link…"}
+          </MenuItem>
         </Show>
         <MenuItem onClick={() => app.openSettings({ newProvider: space() })}>
           Add a provider…
@@ -232,13 +236,49 @@ export function WatchMenu(props: {
   );
 }
 
-function LinkItem(props: { link: TitleLink }) {
+export function EpisodeLinks(props: {
+  title: Title;
+  at: SeriesPosition;
+  name?: string;
+  onOpen: (url: string) => void;
+}) {
+  const app = useContext(AppContext);
+  const [adding, setAdding] = createSignal(false);
+  const links = createMemo(() => app.links.of(props.title, props.at));
+  const label = () =>
+    "S" +
+    String(props.at.season).padStart(2, "0") +
+    "E" +
+    String(props.at.episode).padStart(2, "0");
+  return (
+    <>
+      <Menu
+        class={links().length ? "icon-btn text-accent" : "icon-btn"}
+        title={"Links for " + label()}
+        label={<Ellipsis size={18} />}
+      >
+        <For each={links()}>{(link) => <LinkItem link={link} onOpen={props.onOpen} />}</For>
+        <MenuItem onClick={() => setAdding(true)}>Add an episode link…</MenuItem>
+      </Menu>
+      <Show when={adding()}>
+        <AddLinkDialog
+          title={props.title}
+          at={props.at}
+          episodeLabel={label() + (props.name ? " — " + props.name : "")}
+          onClose={() => setAdding(false)}
+        />
+      </Show>
+    </>
+  );
+}
+
+function LinkItem(props: { link: TitleLink; onOpen?: (url: string) => void }) {
   const app = useContext(AppContext);
   return (
     <div class="flex items-center">
       <div class="min-w-0 flex-1">
         <MenuItem
-          onClick={() => openExternal(props.link.url)}
+          onClick={() => (props.onOpen ?? openExternal)(props.link.url)}
           note={app.links.remote(props.link) ? "Subscribed list" : "Your link"}
         >
           {props.link.name}
@@ -260,12 +300,27 @@ function LinkItem(props: { link: TitleLink }) {
   );
 }
 
-function AddLinkDialog(props: { title: Title; onClose: () => void }) {
+function AddLinkDialog(props: {
+  title: Title;
+  at?: SeriesPosition;
+  episodeLabel?: string;
+  onClose: () => void;
+}) {
   const app = useContext(AppContext);
   const [problem, setProblem] = createSignal("");
   let form!: HTMLFormElement;
   return (
-    <Dialog title="Add a link" onClose={props.onClose} class="w-[min(520px,100vw-24px)]">
+    <Dialog
+      title={
+        props.at
+          ? "Add an episode link"
+          : props.title.space === "series"
+            ? "Add a series link"
+            : "Add a link"
+      }
+      onClose={props.onClose}
+      class="w-[min(520px,100vw-24px)]"
+    >
       <form
         ref={form}
         class="grid gap-4 pt-2"
@@ -274,7 +329,12 @@ function AddLinkDialog(props: { title: Title; onClose: () => void }) {
           event.preventDefault();
           const data = new FormData(form);
           try {
-            const link = newLink(props.title, formText(data, "url"), formText(data, "name"));
+            const link = newLink(
+              props.title,
+              formText(data, "url"),
+              formText(data, "name"),
+              props.at,
+            );
             await app.links.add(props.title, link);
             form.closest("dialog")?.close();
           } catch (error) {
@@ -283,7 +343,11 @@ function AddLinkDialog(props: { title: Title; onClose: () => void }) {
         }}
       >
         <p class="text-muted">
-          A page where {props.title.name} can be watched, such as a free film on YouTube.
+          {props.at
+            ? `A page where you can watch ${props.episodeLabel}.`
+            : props.title.space === "series"
+              ? `A page where you can watch all of ${props.title.name}, such as a playlist or a single video.`
+              : `A page where ${props.title.name} can be watched, such as a free film on YouTube.`}
         </p>
         <label class="grid gap-1.5 text-sm text-muted">
           Address

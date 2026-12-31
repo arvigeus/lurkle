@@ -8,7 +8,7 @@ import { listSearch } from "../browse/address";
 import { cardInfo } from "../browse/TitleCard";
 import { createFetch } from "../lib/fetching";
 import { joinInfo } from "../lib/text";
-import { secure } from "../lib/url";
+import { openExternal, secure } from "../lib/url";
 import type { Title } from "../media";
 import type { TitleDetails } from "../sources/types";
 import { ratingIcon, ratingLink, type Rating } from "../sources/ratings";
@@ -62,7 +62,7 @@ export default function FilmView(props: { title: Title }) {
     tmdbId: details().tmdbId,
     anilistId: details().anilistId,
   });
-  function chooseEpisode(season: number, episode?: number) {
+  function chooseEpisode(season: number, episode?: number, url?: string) {
     setReveal(0);
     if (episode === undefined) {
       address.set({ season, episode: undefined });
@@ -70,13 +70,20 @@ export default function FilmView(props: { title: Title }) {
     }
     const at = { season, episode };
     try {
-      const target = episodeTarget(props.title, ids(), at, app.settings.providers(), preferred());
-      if (!target) return app.notify("No compatible provider. Add one in Watch options.");
-      app.player.openProvider(
-        props.title.name + " · S" + season + " E" + episode,
-        target.provider,
-        target.url,
-      );
+      const target = url
+        ? undefined
+        : episodeTarget(props.title, ids(), at, app.settings.providers(), preferred());
+      if (target)
+        app.player.openProvider(
+          props.title.name + " · S" + season + " E" + episode,
+          target.provider,
+          target.url,
+        );
+      else {
+        const link = url ?? app.links.of(props.title, at)[0]?.url;
+        if (!link) return app.notify("Add an episode link or choose a provider in Watch options.");
+        openExternal(link);
+      }
       address.set(at);
       setLast(at);
       void bookmark?.save(at).catch(() => app.notify("Couldn’t save your episode."));
