@@ -1,13 +1,4 @@
-import {
-  useContext,
-  onCleanup,
-  createMemo,
-  createEffect,
-  createSignal,
-  For,
-  Show,
-  lazy,
-} from "solid-js";
+import { useContext, onCleanup, createMemo, createEffect, createSignal, For, Show } from "solid-js";
 import type { Book } from "../media";
 import { readingBookmark, type ReadingPosition } from "../storage";
 import { AppContext } from "../app/context";
@@ -24,7 +15,7 @@ import { BookmarkList } from "./BookmarkList";
 import { ReadingRow } from "./ReadingParts";
 import type { JSX } from "@solidjs/web";
 
-const Reader = lazy(() => import("./Reader"));
+import Reader from "./Reader";
 
 export function ReadingList<T extends Pick<Volume, "name" | "chapterNumber">>(props: {
   book: Book;

@@ -38,7 +38,7 @@ import { WatchMenu } from "./WatchMenu";
 
 import type { LocalBook } from "../browse/localLibrary";
 
-const Reader = lazy(() => import("./Reader"));
+import Reader from "./Reader";
 const PeriodicalView = lazy(() => import("./PeriodicalView"));
 const LocalBookView = lazy(() => import("./LocalBookView"));
 function isLocalBook(book: Book): book is LocalBook {
