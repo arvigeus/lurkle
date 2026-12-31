@@ -1,4 +1,5 @@
 // TMDB: the full movie and series catalog, for people with a key.
+import { episodeRating } from "./types";
 import { getJson, type RequestOptions } from "../lib/http";
 import { youtubeVideo } from "../lib/url";
 import { yearOf } from "../lib/text";
@@ -238,6 +239,8 @@ export async function tmdbEpisodes(
   const data = await tmdb<{
     episodes: {
       episode_number: number;
+      vote_average?: number;
+      vote_count?: number;
       name?: string;
       overview?: string;
       air_date?: string;
@@ -246,6 +249,8 @@ export async function tmdbEpisodes(
   }>("tv/" + id + "/season/" + season, token, signal);
   return data.episodes.map((x) => ({
     number: x.episode_number,
+    rating: x.vote_count === 0 ? undefined : episodeRating("TMDB", x.vote_average),
+    link: `https://www.themoviedb.org/tv/${id}/season/${season}/episode/${x.episode_number}`,
     name: x.name,
     overview: x.overview || undefined,
     date: x.air_date,

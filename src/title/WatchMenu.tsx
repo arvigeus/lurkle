@@ -10,7 +10,8 @@ import { duplicatesReader, searchesReadingPart } from "../providers/reading";
 import { AppContext } from "../app/context";
 import { describeError } from "../lib/http";
 import { formText } from "../lib/text";
-import { openExternal } from "../lib/url";
+import type { Episode } from "../sources/types";
+import { openExternal, secure } from "../lib/url";
 import { newLink, type TitleLink } from "../library/links";
 import type { Book, Title } from "../media";
 import {
@@ -236,10 +237,11 @@ export function WatchMenu(props: {
   );
 }
 
-export function EpisodeLinks(props: {
+export function EpisodeMenu(props: {
   title: Title;
   at: SeriesPosition;
-  name?: string;
+  episode: Episode;
+  onSubtitles?: () => void;
   onOpen: (url: string) => void;
 }) {
   const app = useContext(AppContext);
@@ -254,17 +256,23 @@ export function EpisodeLinks(props: {
     <>
       <Menu
         class={links().length ? "icon-btn text-accent" : "icon-btn"}
-        title={"Links for " + label()}
+        title={"Options for " + label()}
         label={<Ellipsis size={18} />}
       >
         <For each={links()}>{(link) => <LinkItem link={link} onOpen={props.onOpen} />}</For>
+        <Show when={secure(props.episode.link)}>
+          {(url) => <MenuItem href={url()}>Open catalog page</MenuItem>}
+        </Show>
+        <Show when={props.onSubtitles}>
+          <MenuItem onClick={props.onSubtitles}>Find subtitles</MenuItem>
+        </Show>
         <MenuItem onClick={() => setAdding(true)}>Add an episode link…</MenuItem>
       </Menu>
       <Show when={adding()}>
         <AddLinkDialog
           title={props.title}
           at={props.at}
-          episodeLabel={label() + (props.name ? " — " + props.name : "")}
+          episodeLabel={label() + (props.episode.name ? " — " + props.episode.name : "")}
           onClose={() => setAdding(false)}
         />
       </Show>

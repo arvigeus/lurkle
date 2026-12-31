@@ -12,7 +12,9 @@ import { openSubtitles, type Service } from "../sources/services";
 import type { Episode, Person } from "../sources/types";
 import { Art } from "../ui/Art";
 import { Section, TabPending } from "../ui/Status";
-import { EpisodeLinks } from "./WatchMenu";
+import { useTitleAddress } from "./parts";
+import { RatingMark } from "./RatingMark";
+import { EpisodeMenu } from "./WatchMenu";
 import { People } from "./Credits";
 import { loadEpisodes, loadServices } from "./details";
 import type { FilmExtraProps, FilmTabProps } from "./FilmTabs";
@@ -92,6 +94,9 @@ function AnimePeople(props: { id: number; first: Person[]; search: string }) {
 
 function Episodes(props: FilmTabProps) {
   const app = useContext(AppContext);
+  const address = useTitleAddress();
+  const canSearchSubtitles = () =>
+    app.settings.keys().opensubtitles && (props.details().imdbId ?? props.title.imdbId);
   const seasons = () => {
     const listed = props.details().seasons?.filter((s) => s.number > 0) ?? [];
     if (props.title.ref.source === "anime") return [{ number: 1, name: "Episodes" }];
@@ -142,6 +147,11 @@ function Episodes(props: FilmTabProps) {
                       ? props.reveal
                       : undefined
                   }
+                  onSubtitles={
+                    canSearchSubtitles()
+                      ? () => address.set({ tab: "subtitles", season: season(), episode: e.number })
+                      : undefined
+                  }
                   onChoose={(url) => props.onEpisode(season(), e.number, url)}
                 />
               )}
@@ -159,6 +169,7 @@ function EpisodeRow(props: {
   episode: Episode;
   chosen: boolean;
   reveal?: number;
+  onSubtitles?: () => void;
   onChoose: (url?: string) => void;
 }) {
   let row!: HTMLLIElement;
@@ -183,16 +194,31 @@ function EpisodeRow(props: {
           <span class="block font-semibold">
             {props.episode.number}. {props.episode.name ?? "Episode " + props.episode.number}
           </span>
-          <small class="block text-muted">{props.episode.date}</small>
+          <small class="flex flex-wrap items-center gap-x-3 text-muted">
+            <Show when={props.episode.date}>{(date) => <span>{date()}</span>}</Show>
+            <Show when={props.episode.rating}>
+              {(rating) => (
+                <span class="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-fg">
+                  <RatingMark
+                    icon={rating().source.toLowerCase()}
+                    label={rating().source}
+                    class="size-5"
+                  />
+                  {rating().score.toFixed(1)}
+                </span>
+              )}
+            </Show>
+          </small>
           <Show when={props.episode.overview}>
             <span class="mt-1 line-clamp-3 block text-sm text-muted">{props.episode.overview}</span>
           </Show>
         </span>
       </button>
-      <EpisodeLinks
+      <EpisodeMenu
         title={props.title}
         at={{ season: props.season, episode: props.episode.number }}
-        name={props.episode.name}
+        episode={props.episode}
+        onSubtitles={props.onSubtitles}
         onOpen={props.onChoose}
       />
     </li>

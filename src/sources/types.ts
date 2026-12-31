@@ -44,7 +44,14 @@ export interface Season {
   name: string;
 }
 
+export function episodeRating(source: string, value?: number | string | null) {
+  const score = Number(value);
+  return score > 0 && score <= 10 ? { source, score } : undefined;
+}
+
 export interface Episode {
+  rating?: { source: string; score: number };
+  link?: string;
   number: number;
   name?: string;
   overview?: string;

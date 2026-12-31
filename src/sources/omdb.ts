@@ -1,5 +1,6 @@
 // OMDb: searches by people with an OMDb key and no TMDB key, IMDb's scores
 // (with Rotten Tomatoes and Metacritic), and episode lists by IMDb ID.
+import { episodeRating } from "./types";
 import { getJson, ServiceError } from "../lib/http";
 import { secure } from "../lib/url";
 import type { Title } from "../media";
@@ -72,13 +73,20 @@ export async function omdbEpisodes(
   key: string,
   signal: AbortSignal,
 ): Promise<Episode[]> {
-  const data = await omdb<{ Episodes?: { Title: string; Episode: string; Released: string }[] }>(
-    { i: imdbId, Season: String(season) },
-    key,
-    signal,
-  );
+  const data = await omdb<{
+    Episodes?: {
+      Title: string;
+      Episode: string;
+      Released: string;
+      imdbID?: string;
+      imdbRating?: string;
+    }[];
+  }>({ i: imdbId, Season: String(season) }, key, signal);
   return (data.Episodes ?? []).map((x) => ({
     number: Number(x.Episode),
+    rating: episodeRating("IMDb", x.imdbRating),
+    link:
+      x.imdbID && /^tt\d+$/.test(x.imdbID) ? `https://www.imdb.com/title/${x.imdbID}/` : undefined,
     name: x.Title,
     date: x.Released,
   }));

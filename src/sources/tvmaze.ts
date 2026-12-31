@@ -1,4 +1,5 @@
 // TVmaze: series without a key.
+import { episodeRating } from "./types";
 import { getJson, ServiceError } from "../lib/http";
 import { plainText, yearOf } from "../lib/text";
 import type { Title } from "../media";
@@ -193,6 +194,8 @@ export async function tvmazeEpisodes(
     {
       season: number;
       number: number | null;
+      url?: string;
+      rating?: { average?: number | null };
       name?: string;
       summary?: string | null;
       airdate?: string;
@@ -203,6 +206,8 @@ export async function tvmazeEpisodes(
     .filter((x) => x.season === season && x.number)
     .map((x) => ({
       number: x.number!,
+      link: x.url,
+      rating: episodeRating("TVmaze", x.rating?.average),
       name: x.name,
       overview: plainText(x.summary),
       date: x.airdate,

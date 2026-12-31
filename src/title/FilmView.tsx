@@ -1,3 +1,4 @@
+import { RatingMark } from "./RatingMark";
 import { VideoMenu } from "./VideoMenu";
 // A movie or series page below the back button.
 import { useLocation } from "@solidjs/router";
@@ -20,14 +21,6 @@ import { sameProvider, type Provider } from "../providers/provider";
 import { describeError } from "../lib/http";
 import { WatchMenu } from "./WatchMenu";
 import { episodeTarget } from "../providers/title";
-
-const RATING_ICONS = import.meta.glob<string>("../assets/ratings/*", {
-  eager: true,
-  import: "default",
-  query: "?url",
-});
-const iconUrl = (name: string) =>
-  Object.entries(RATING_ICONS).find(([path]) => path.includes("/rating_" + name + "."))?.[1];
 
 export default function FilmView(props: { title: Title }) {
   const app = useContext(AppContext);
@@ -237,10 +230,10 @@ function Ratings(props: { ratings: Rating[]; title: Title; imdbId?: string; tmdb
                 class="flex items-center gap-1.5 py-0.5 text-base font-semibold hover:text-accent max-[540px]:text-sm"
                 title={label}
               >
-                <img
-                  src={iconUrl(ratingIcon(r))}
-                  alt={label}
-                  class="size-[30px] object-contain max-[540px]:size-[25px]"
+                <RatingMark
+                  icon={ratingIcon(r)}
+                  label={label}
+                  class="size-[30px] max-[540px]:size-[25px]"
                 />
                 {r.value}
               </a>

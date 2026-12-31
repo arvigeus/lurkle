@@ -1,5 +1,6 @@
 // Cinemeta, Stremio's public catalog: popular movies without a key, and details
 // for any title with an IMDb ID.
+import { episodeRating } from "./types";
 import { getJson } from "../lib/http";
 import { codeForName } from "../lib/regions";
 import { yearOf } from "../lib/text";
@@ -32,6 +33,9 @@ interface Meta {
   videos?: {
     season?: number;
     episode?: number;
+    rating?: number | string;
+    tvdb_id?: number | string;
+    imdb_id?: string;
     name?: string;
     title?: string;
     released?: string;
@@ -124,6 +128,13 @@ export async function cinemetaDetails(
     const season = episodes.get(video.season) ?? [];
     season.push({
       number: video.episode,
+      rating: episodeRating("Cinemeta", video.rating),
+      link:
+        video.imdb_id && video.imdb_id !== imdbId && /^tt\d+$/.test(video.imdb_id)
+          ? `https://www.imdb.com/title/${video.imdb_id}/`
+          : /^[1-9]\d*$/.test(String(video.tvdb_id))
+            ? `https://thetvdb.com/dereferrer/episode/${video.tvdb_id}`
+            : undefined,
       name: video.name || video.title,
       overview: video.overview || video.description,
       date: video.released?.slice(0, 10),
