@@ -166,7 +166,7 @@ export function ReadingList<T extends Pick<Volume, "name" | "chapterNumber">>(pr
                 <ReadingRow
                   name={row.search}
                   art={props.book.art}
-                  description={"Search " + props.searchName}
+                  action={"Search " + props.searchName}
                   open={() => props.search(row.search)}
                 />
               );

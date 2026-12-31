@@ -372,7 +372,8 @@ function VolumeList(props: {
             chosen={chosen()}
             name={props.source.kind === "scan" ? scanLabel(volume.name) : volume.name}
             art={volume.cover ?? props.book.art}
-            description={volume.external && props.externalProvider ? undefined : volume.description}
+            description={volume.description}
+            action={volume.external && !props.externalProvider ? "Open external link" : undefined}
             open={open}
           />
         )}

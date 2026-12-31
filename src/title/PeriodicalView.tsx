@@ -46,6 +46,13 @@ function IssueReader(props: { book: Book; issues: Issue[] }) {
   );
   function open(i: number) {
     if (!props.issues[i].pdf) return openExternal(props.issues[i].url);
+    // iOS embeds can show only the cover. Top-level navigation also works
+    // when resuming a bookmark asynchronously, outside a popup gesture.
+    if (
+      /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    )
+      return location.assign(props.issues[i].pdf);
     setIndex(i);
     setReading(true);
     dialog.showModal();

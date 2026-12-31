@@ -51,6 +51,18 @@ const roundButton =
 export default function PlayerBar() {
   const app = useContext(AppContext);
   const now = app.player.now;
+  createEffect(
+    () => app.player.playing() && !!now(),
+    (playing) => {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (!playing || !session) return;
+      const previous = session.type;
+      session.type = "playback";
+      return () => {
+        if (session.type === "playback") session.type = previous;
+      };
+    },
+  );
   const youtubeTrack = () => {
     const current = now();
     return current?.kind === "track" && !current.url ? current.track : undefined;

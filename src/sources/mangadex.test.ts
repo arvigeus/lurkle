@@ -43,6 +43,7 @@ it("uses the AniList identifier and retries the romanized title, merging release
   expect(result.volumes.map((v) => v.chapter)).toEqual(["first", "link", "bonus"]);
   expect(result.volumes[0].external).toBeUndefined();
   expect(result.volumes[1].external).toBe("https://example.com/1a");
+  expect(result.volumes[1].description).toBeUndefined();
   expect(fetcher).toHaveBeenCalledTimes(4);
 });
 it("uses the assigned chapter host and rejects other domains", async () => {
@@ -59,4 +60,17 @@ it("uses the assigned chapter host and rejects other domains", async () => {
     "https://cdn.mangadex.network/data/a12/page%20one.png",
   ]);
   await expect(chapterPages("two", signal)).rejects.toThrow(/readable pages/);
+});
+it("leaves an empty feed available for archive and search results", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ series: "match" }))
+      .mockResolvedValueOnce(Response.json({ chapters: [], more: false })),
+  );
+  expect(await mangaVolumes("77", "Example", undefined, signal)).toEqual({
+    edition: "match",
+    volumes: [],
+  });
 });

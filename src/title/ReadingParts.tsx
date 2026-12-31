@@ -11,6 +11,7 @@ export function ReadingRow(props: {
   name: string;
   art?: string;
   description?: string;
+  action?: string;
   chosen?: boolean;
   open: () => void;
 }) {
@@ -18,6 +19,7 @@ export function ReadingRow(props: {
     <li>
       <button
         type="button"
+        aria-label={props.action ? props.name + ", " + props.action : undefined}
         aria-current={props.chosen ? "true" : undefined}
         class="flex w-full items-center gap-4 rounded-xl p-2 text-left hover:bg-white/5 aria-[current=true]:bg-accent-soft"
         onClick={() => props.open()}
